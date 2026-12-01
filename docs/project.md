@@ -99,19 +99,27 @@ Rules:
 - The data model grew from 9 proposed tables to 10, with `users` added. Its delete rule: a repo with interviews can't be deleted, and a separate "delete with history" action removes everything. That default can still be changed.
 - **Diagram style Akshat likes:** dark fills with white text; components dark blue, gateway dark purple, Redis dark red, storage dark green, open decisions dark amber with dashed borders. Arrows connect entities directly, with no long horizontal lines. Layers are clean bands with numbered steps that read top to bottom.
 - **Groq API as a provider option (decided 1 Dec 2026).** Users can choose Groq instead of a local model. Like every other provider, it sits behind the Model Gateway, so the SDK is only imported in `ai/gateway`, and a role is switched to Groq by editing `models.yaml`. The API key goes in `.env`. Groq serves LLM chat and streaming, and also speech-to-text (Whisper) and text-to-speech. It has no embeddings endpoint, so embeddings stay local or use another provider.
+- **Embedder: local sentence-transformers in `ai/gateway` (decided 1 Dec 2026, Akshat's choice).** Runs in-process on CPU, no server needed. Install the CPU-only PyTorch build to keep it small. Load the model once and reuse it; encode in batches. Never enable `trust_remote_code`. Which model is still open. Considered: Ollama `nomic-embed-text` (no new dependency) and fastembed (ONNX, no PyTorch).
 - **Next planned step:** the model benchmark, which needs the GPU and VRAM of the machine that will run the models.
 
 ## Hardware (this machine, checked 1 Dec 2026)
 - `ANSHIKA`: Intel Core i5-12500H, **16 GB RAM**, **Intel Iris Xe integrated graphics only, no NVIDIA GPU** (`nvidia-smi` is missing).
 - Installed: ollama, docker, go, python 3.12, node 26. Not installed: uv, draw.io desktop (`winget install -e --id JGraph.Draw`).
-- The earlier chat targeted a laptop named `LAPTOP-EJSGB7MR`. That may be a different machine with its own GPU, so which machine runs the models is still to be confirmed.
+- `LAPTOP-EJSGB7MR`: integrated GPU only (8 GB shared memory, no NVIDIA GPU), so it is also effectively CPU-only for LLM runtimes.
+- **Models run on `ANSHIKA` (decided 1 Dec 2026).** Neither machine has a usable GPU, and `ANSHIKA` already has the toolchain. Expect CPU speeds: a 7–8B model generates ~4–8 tokens/s and needs ~40–100 s to read a 2k-token prompt, too slow for live turns. Embeddings, STT and TTS are fine on CPU. Which roles move to Groq is still part of the Groq details below.
 
 ## Still open
 - LangGraph checkpoint store (Redis or SQL)
 - Vector store (pgvector or a separate store)
 - Hybrid search in the retriever
 - Difficulty scale
-- Model runtime and model choices (LLM, embedder, STT, TTS), and the remote adapter
+- Model runtime and model choices (LLM, STT, TTS), and the remote adapter
+- Sentence-transformers model: `bge-small-en-v1.5` (small, fast, 512 tokens), `all-MiniLM-L6-v2` (fastest, but only 256 tokens, cuts code chunks) or `bge-base-en-v1.5` (better quality, ~3x slower)
+- Groq usage on the free tier (~90k tokens per interview before optimization, ~30–40k after):
+  - LLM for the Groq roles: `openai/gpt-oss-120b` (suggested: stronger at code, 200k tokens/day, but 8k tokens/min) or `llama-3.3-70b-versatile`
+  - One API key, or two keys split by usage (key A: interviewer; key B: planner + evaluator). Two accounts may break Groq's terms.
+  - Score answers after each turn (live feedback, ~2x tokens per turn) or once at the end (stays under 8k tokens/min)
+  - Local fallback model when the daily limit is hit: `qwen2.5-coder:3b` (suggested), `llama3.2:3b` or `gpt-oss:20b` (too tight on 16 GB RAM)
 - Observability tooling
 - Groq details:
   - Which roles may use it (LLM roles only, or STT and TTS too)?
@@ -120,5 +128,4 @@ Rules:
   - Which Groq models?
   - Fallback to local models when the rate limit is hit?
   - Should users be warned that repo code leaves the machine?
-- Which machine runs the models (this CPU-only `ANSHIKA`, or `LAPTOP-EJSGB7MR`)
 - The other open decisions from the claude.ai design doc (22 + 5 in total). Copy that list here to track them.

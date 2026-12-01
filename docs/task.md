@@ -18,11 +18,16 @@ How to read this file:
 Until the backend exists, every AI phase is run and tested through small dev scripts (CLI) on a local repo folder.
 
 ### AI Phase 0: setup and decisions
-- [ ] **Decide:** which machine runs the local models (`ANSHIKA`, which is CPU only, or `LAPTOP-EJSGB7MR`)
+- [x] **Decide:** which machine runs the local models: `ANSHIKA` (both machines are CPU only, see project.md)
 - [ ] **Decide:** local LLM runtime (Ollama, llama.cpp or vLLM)
 - [ ] **Decide:** the Groq details (which roles, own adapter or OpenAI-compatible remote, per role or global switch, which models, rate-limit fallback, privacy warning)
+- [ ] **Decide:** Groq LLM model (`openai/gpt-oss-120b` or `llama-3.3-70b-versatile`)
+- [ ] **Decide:** one Groq API key, or two keys split by usage
+- [ ] **Decide:** score answers after each turn, or once at the end of the interview
+- [ ] **Decide:** local fallback LLM for when the Groq daily limit is hit (`qwen2.5-coder:3b`, `llama3.2:3b` or `gpt-oss:20b`)
+- [ ] **Decide:** sentence-transformers embedding model (`bge-small-en-v1.5`, `all-MiniLM-L6-v2` or `bge-base-en-v1.5`)
 - [ ] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members
-- [ ] Create `.env.example` (Groq key, runtime URLs) and `.gitignore` (ignores `data/` and `.env`)
+- [ ] Create `.env.example` (Groq key or keys, runtime URLs) and `.gitignore` (ignores `data/` and `.env`)
 - [ ] Add lint, format and test tooling for both Python packages
 - **Done when:** both packages install with uv, and an empty test suite runs.
 
@@ -31,13 +36,18 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the model registry, which loads `models.yaml` and maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params
 - [ ] Write the local LLM adapter (chat and stream) for the chosen runtime
 - [ ] Write the Groq adapter (chat and stream), with the key from `.env`
-- [ ] Write the embedding adapter (local, since Groq has no embeddings)
+- [ ] Write the embedding adapter with sentence-transformers (CPU-only PyTorch; load the model once, encode in batches, never `trust_remote_code`)
+- [ ] Add per-role params in `models.yaml`: `max_tokens`, `reasoning_effort`, and the name of the env var holding the role's API key (never the key itself)
+- [ ] Add a token budget per API key and model: count tokens before sending and hold calls that would break the tokens-per-minute limit
+- [ ] Retry on Groq 429 using the `retry-after` header (per-minute limit), with a capped number of retries
+- [ ] Add the local fallback: on a daily-limit 429, switch the role to the local fallback model with a trimmed prompt (~1k tokens: current question, one snippet, last turn), and report "offline mode" in the response
+- [ ] Queue evaluator calls made in offline mode and run them on Groq once the limit resets
 - [ ] Add a structured-JSON helper: request a fixed shape, validate it, and ask once more if it doesn't match
 - [ ] Add an HTTP server for the gateway (`server.py`) with a health endpoint
 - [ ] **Decide:** the model for each role (needs the model benchmark below)
 - [ ] Model benchmark: test the candidate LLMs and embedders for speed and quality on the chosen machine, and on Groq
-- [ ] Add tests: the registry, both adapters (against a stub server), and the JSON retry
-- **Done when:** a role switches between the local model and Groq by editing only `models.yaml`, with no code change.
+- [ ] Add tests: the registry, both adapters (against a stub server), the JSON retry, the token budget, the 429 retry and the fallback switch
+- **Done when:** a role switches between the local model and Groq by editing only `models.yaml`, with no code change, and a stubbed daily-limit 429 switches the role to the local fallback.
 
 ### AI Phase 2: RAG module (ingest pipeline)
 - [ ] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
@@ -57,19 +67,23 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the Analyzer agent: a map-reduce over modules that produces architecture, patterns, risks and key files
 - [ ] Make the output match the `repo_profiles` columns (summary, languages, architecture, modules, patterns, risks, key_files)
 - [ ] Write the ingest graph (`graph.py`, part 1)
+- [ ] Cache the repo profile and the planner output by repo URL + commit SHA, so re-interviewing the same commit makes no Analyzer or Planner calls
 - [ ] Add progress callbacks for the event publisher (only logged for now)
 - **Done when:** the dev script prints a sensible repo profile for a real repo.
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
 - [ ] **Decide:** the difficulty scale
 - [ ] **Decide:** where checkpoints are stored (Redis or SQL)
-- [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`)
-- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files and expected_points
+- [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached
+- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
 - [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output
 - [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end
-- [ ] Write the interview graph (`graph.py`, part 2) with the Interviewer ⇄ Evaluator loop and checkpointing
+- [ ] Summarise the history: keep the last 2 turns word for word and fold older turns into a running summary (~150 tokens)
+- [ ] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message
+- [ ] Write the interview graph (`graph.py`, part 2) with the Interviewer ⇄ Evaluator loop (per turn or at the end, as decided) and checkpointing
+- [ ] Log tokens used per role per interview, to check the ~30–40k target
 - [ ] Add a dev script for a text interview in the terminal
-- **Done when:** a full text interview about a real repo runs in the terminal and can resume from a checkpoint.
+- **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens.
 
 ### AI Phase 5: Report agent
 - [ ] Write the Report agent: overall and per-area scores, summary, strengths, and suggestions tied to file and line ranges with a priority
@@ -149,7 +163,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 
 ### Frontend Phase 3: configure and interview
 - [ ] Add the Configure page (difficulty, areas, voice on or off)
-- [ ] Add the interview screen: chat with streamed questions, transcript, code viewer
+- [ ] Add the interview screen: chat with streamed questions, transcript, code viewer, and an "offline mode, responses are slower" notice when the fallback is active
 - **Done when:** a text interview can be done in the browser.
 
 ### Frontend Phase 4: voice
