@@ -1,0 +1,161 @@
+# IntervIQ: tasks
+
+The work is split into three areas, each in its own folder: **AI** (`ai/`), **Backend** (`backend/`) and **Frontend** (`frontend/`).
+Each area is split into phases. **AI is built first.** Backend and Frontend come after, and their phases are listed so the full plan is in one place.
+
+Project info and architecture: [project.md](project.md).
+
+How to read this file:
+- `[ ]` means to do and `[x]` means done.
+- **Decide:** marks a choice for Akshat to make. Claude doesn't pick it. The options are under "Still open" in project.md.
+- Each phase ends with **Done when**, the check that the phase is finished.
+
+---
+
+## AI (`ai/`): built first
+
+`ai/gateway/` is the Model Gateway and `ai/agents/` is the LangGraph service.
+Until the backend exists, every AI phase is run and tested through small dev scripts (CLI) on a local repo folder.
+
+### AI Phase 0: setup and decisions
+- [ ] **Decide:** which machine runs the local models (`ANSHIKA`, which is CPU only, or `LAPTOP-EJSGB7MR`)
+- [ ] **Decide:** local LLM runtime (Ollama, llama.cpp or vLLM)
+- [ ] **Decide:** the Groq details (which roles, own adapter or OpenAI-compatible remote, per role or global switch, which models, rate-limit fallback, privacy warning)
+- [ ] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members
+- [ ] Create `.env.example` (Groq key, runtime URLs) and `.gitignore` (ignores `data/` and `.env`)
+- [ ] Add lint, format and test tooling for both Python packages
+- **Done when:** both packages install with uv, and an empty test suite runs.
+
+### AI Phase 1: Model Gateway core (LLM and embeddings)
+- [ ] Write the unified interface: `chat()`, `stream()`, `embed()`, `transcribe()`, `speak()`, `health()`
+- [ ] Write the model registry, which loads `models.yaml` and maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params
+- [ ] Write the local LLM adapter (chat and stream) for the chosen runtime
+- [ ] Write the Groq adapter (chat and stream), with the key from `.env`
+- [ ] Write the embedding adapter (local, since Groq has no embeddings)
+- [ ] Add a structured-JSON helper: request a fixed shape, validate it, and ask once more if it doesn't match
+- [ ] Add an HTTP server for the gateway (`server.py`) with a health endpoint
+- [ ] **Decide:** the model for each role (needs the model benchmark below)
+- [ ] Model benchmark: test the candidate LLMs and embedders for speed and quality on the chosen machine, and on Groq
+- [ ] Add tests: the registry, both adapters (against a stub server), and the JSON retry
+- **Done when:** a role switches between the local model and Groq by editing only `models.yaml`, with no code change.
+
+### AI Phase 2: RAG module (ingest pipeline)
+- [ ] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
+- [ ] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
+- [ ] **Decide:** which languages are supported first
+- [ ] Write the embed pipeline (sends chunks in batches to the gateway's `embed()`)
+- [ ] **Decide:** vector store (pgvector or a separate store)
+- [ ] Write the vector store interface and its first implementation
+- [ ] Write the retriever
+- [ ] **Decide:** hybrid search (vector only, or vector plus keyword)
+- [ ] Add a dev script that ingests a local repo folder and runs a test query
+- **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
+
+### AI Phase 3: ingest graph and Analyzer agent
+- [ ] Define the shared LangGraph state (repo, profile, plan, transcript, evaluations)
+- [ ] Write the Ingest agent node (wraps the RAG pipeline)
+- [ ] Write the Analyzer agent: a map-reduce over modules that produces architecture, patterns, risks and key files
+- [ ] Make the output match the `repo_profiles` columns (summary, languages, architecture, modules, patterns, risks, key_files)
+- [ ] Write the ingest graph (`graph.py`, part 1)
+- [ ] Add progress callbacks for the event publisher (only logged for now)
+- **Done when:** the dev script prints a sensible repo profile for a real repo.
+
+### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
+- [ ] **Decide:** the difficulty scale
+- [ ] **Decide:** where checkpoints are stored (Redis or SQL)
+- [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`)
+- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files and expected_points
+- [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output
+- [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end
+- [ ] Write the interview graph (`graph.py`, part 2) with the Interviewer ⇄ Evaluator loop and checkpointing
+- [ ] Add a dev script for a text interview in the terminal
+- **Done when:** a full text interview about a real repo runs in the terminal and can resume from a checkpoint.
+
+### AI Phase 5: Report agent
+- [ ] Write the Report agent: overall and per-area scores, summary, strengths, and suggestions tied to file and line ranges with a priority
+- [ ] Make the output match the `reports` and `report_suggestions` tables
+- **Done when:** the terminal interview ends with a report like that.
+
+### AI Phase 6: service integration (Redis and HTTP)
+- [ ] Write the contracts: `contracts/openapi/agents.yaml` and `gateway.yaml`, `contracts/jobs/`, `contracts/events/`, plus the generated Python types (`packages/contracts-py`)
+- [ ] Write the internal HTTP API: StartInterview, SubmitTurn and GetReport, with SSE streaming
+- [ ] Write the ingest worker: Redis Streams XREADGROUP, XACK when done, retries and a dead-letter stream
+- [ ] Write the event publisher: Redis pub/sub for progress, question tokens and status
+- [ ] Add a Redis service to `infra/compose.yaml` with AOF persistence turned on
+- [ ] Add integration tests against a real Redis
+- **Done when:** a job added by hand to the stream is ingested, and its events show up on pub/sub.
+
+### AI Phase 7: voice
+- [ ] **Decide:** STT engine (faster-whisper, whisper.cpp, Vosk or Groq) and TTS engine (Piper, Kokoro, XTTS or Groq)
+- [ ] Write the STT adapter (`transcribe()`) and the TTS adapter (`speak()`)
+- **Done when:** an audio file is transcribed and a question is spoken, both through the gateway.
+
+### AI Phase 8: scheduling, quality and observability
+- [ ] Add the hardware profile (detects GPU and VRAM) and presets in `hardware-profiles/`
+- [ ] Add the GPU scheduler (priority queue where a live interview turn beats ingest; loads and unloads models)
+- [ ] Add evals (`evals/`) to measure question quality and grading consistency
+- [ ] **Decide:** observability tools (logs, metrics, LLM traces)
+- [ ] Add structured logs and LLM tracing
+- **Done when:** an ingest running during an interview doesn't slow down interview turns, and the evals run in one command.
+
+---
+
+## Backend (`backend/`): after AI
+
+### Backend Phase 1: setup and database
+- [ ] Set up the Go module, `cmd/server/main.go`, config and logging (`internal/platform`)
+- [ ] Add Postgres to `infra/compose.yaml`
+- [ ] Write migrations for all 10 tables, with the keys, checks and delete rules from project.md
+- **Done when:** the migrations run on a fresh database.
+
+### Backend Phase 2: repos and ingest jobs
+- [ ] Write `contracts/openapi/public.yaml` (repos, jobs, interviews, reports)
+- [ ] Write the repo fetcher: validate the URL, enforce size limits, clone into `data/workspace`
+- [ ] **Decide:** size limits and private-repo support
+- [ ] Write the job producer: create a job row in Postgres and XADD it to the Redis Stream
+- [ ] Add REST handlers for `/api/repos` and `/api/jobs`
+- [ ] Update job status and the repo profile from the AI events
+- **Done when:** POSTing a URL ends with a saved repo profile and a job marked `succeeded`.
+
+### Backend Phase 3: live updates
+- [ ] Write the WebSocket hub (one socket per session) and a Redis pub/sub subscriber
+- **Done when:** a WebSocket client sees ingest progress live.
+
+### Backend Phase 4: interviews
+- [ ] Write the session manager (interview state machine, turn lock in Redis, session cache)
+- [ ] Write the HTTP and SSE client for the AI service (`internal/clients`)
+- [ ] Add REST handlers for `/api/interviews`: create, submit an answer, end
+- [ ] Save turns, evaluations and topics
+- **Done when:** a whole interview can be run with curl and a WebSocket client.
+
+### Backend Phase 5: voice relay, reports and history
+- [ ] Write the voice relay (calls the gateway's `transcribe()` and `speak()`)
+- [ ] Write the report and history service, and `/api/reports`
+- [ ] Add "delete with history"
+- **Done when:** the report and past sessions can be fetched through the API.
+
+---
+
+## Frontend (`frontend/`): after Backend
+
+### Frontend Phase 1: setup
+- [ ] Set up Next.js (App Router, TypeScript), shared UI components (`components/ui`), the API client generated from contracts, and `ws.ts`
+- **Done when:** the app builds and calls the backend health endpoint.
+
+### Frontend Phase 2: submit and ingest
+- [ ] Add the Submit page (GitHub URL) and the Progress page (live over WebSocket)
+- [ ] Add the repo summary
+- **Done when:** the whole ingest can be watched in the browser.
+
+### Frontend Phase 3: configure and interview
+- [ ] Add the Configure page (difficulty, areas, voice on or off)
+- [ ] Add the interview screen: chat with streamed questions, transcript, code viewer
+- **Done when:** a text interview can be done in the browser.
+
+### Frontend Phase 4: voice
+- [ ] Add mic capture and an audio player (`features/voice`)
+- **Done when:** a voice interview works end to end.
+
+### Frontend Phase 5: report and history
+- [ ] Add the report page (score, per-area breakdown, suggestions linked to code) and the history page
+- **Done when:** a past interview's report can be opened from history.
