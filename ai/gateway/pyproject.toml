@@ -1,0 +1,10 @@
+[project]
+name = "gateway"
+version = "0.1.0"
+description = "IntervIQ Model Gateway: one interface to every model provider."
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
