@@ -1,0 +1,19 @@
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[manifest]
+members = [
+    "agents",
+    "gateway",
+]
+
+[[package]]
+name = "agents"
+version = "0.1.0"
+source = { editable = "agents" }
+
+[[package]]
+name = "gateway"
+version = "0.1.0"
+source = { editable = "gateway" }
