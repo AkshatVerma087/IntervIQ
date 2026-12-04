@@ -1,0 +1,17 @@
+# Secrets (rules.md §1). Only .env.example is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Local data: cloned repos, vectors, database files
+data/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]

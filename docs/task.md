@@ -26,8 +26,8 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] **Decide:** scoring: once at the end of the interview (D21)
 - [x] **Decide:** local fallback LLM: dropped. A smaller Groq model is the fallback instead (D20)
 - [x] **Decide:** embedding model: `bge-small-en-v1.5` (D22)
-- [ ] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members
-- [ ] Create `.env.example` (the two Groq keys, service URLs) and `.gitignore` (ignores `data/` and `.env`)
+- [x] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members. The workspace root is `ai/` (D29)
+- [x] Create `.env.example` (the two Groq keys; later phases add their own settings) and `.gitignore` (ignores `.env`, `data/`, key and certificate files, `.venv/` and Python caches)
 - [ ] Add lint, format and test tooling for both Python packages
 - **Done when:** both packages install with uv, and an empty test suite runs.
 
