@@ -108,24 +108,18 @@ Rules:
 - `LAPTOP-EJSGB7MR`: integrated GPU only (8 GB shared memory, no NVIDIA GPU), so it is also effectively CPU-only for LLM runtimes.
 - **Models run on `ANSHIKA` (decided 1 Dec 2026).** Neither machine has a usable GPU, and `ANSHIKA` already has the toolchain. Expect CPU speeds: a 7–8B model generates ~4–8 tokens/s and needs ~40–100 s to read a 2k-token prompt, too slow for live turns. Embeddings, STT and TTS are fine on CPU. Which roles move to Groq is still part of the Groq details below.
 
+## Decisions of 4 Dec 2026
+The full log is in [decision.md](decision.md). In short: **no local LLM**, so every LLM role uses Groq `openai/gpt-oss-120b` (D17, D18). There are two Groq keys (A: Interviewer; B: Planner, Evaluator and Report) (D19). On a daily-limit 429 a role falls back to a smaller Groq model (D20). Answers are scored once at the end (D21). The embedder is `bge-small-en-v1.5` (D22). Provider, model, params and key are set per role in `models.yaml` (D23). The Submit page shows a note that code is sent to Groq (D24).
+The LLM part of the model-runtimes layer above is no longer used. The GPU scheduler and the hardware profile may not be needed: check before AI Phase 8.
+
 ## Still open
+- Groq adapter: its own adapter (Claude suggests this: Groq is the only LLM provider, and the adapter can read Groq's rate-limit headers directly) or a config entry for an OpenAI-compatible remote adapter
+- Which smaller Groq model is the daily-limit fallback (D20)
+- Who chooses "follow up, next topic or end" during the interview, now that scoring happens at the end (D21): the Interviewer itself, or a light per-turn check
 - LangGraph checkpoint store (Redis or SQL)
 - Vector store (pgvector or a separate store)
 - Hybrid search in the retriever
 - Difficulty scale
-- Model runtime and model choices (LLM, STT, TTS), and the remote adapter
-- Sentence-transformers model: `bge-small-en-v1.5` (small, fast, 512 tokens), `all-MiniLM-L6-v2` (fastest, but only 256 tokens, cuts code chunks) or `bge-base-en-v1.5` (better quality, ~3x slower)
-- Groq usage on the free tier (~90k tokens per interview before optimization, ~30–40k after):
-  - LLM for the Groq roles: `openai/gpt-oss-120b` (suggested: stronger at code, 200k tokens/day, but 8k tokens/min) or `llama-3.3-70b-versatile`
-  - One API key, or two keys split by usage (key A: interviewer; key B: planner + evaluator). Two accounts may break Groq's terms.
-  - Score answers after each turn (live feedback, ~2x tokens per turn) or once at the end (stays under 8k tokens/min)
-  - Local fallback model when the daily limit is hit: `qwen2.5-coder:3b` (suggested), `llama3.2:3b` or `gpt-oss:20b` (too tight on 16 GB RAM)
+- STT and TTS engines (local or Groq)
 - Observability tooling
-- Groq details:
-  - Which roles may use it (LLM roles only, or STT and TTS too)?
-  - Is it its own adapter, or a config entry for an OpenAI-compatible remote adapter?
-  - Is it chosen per role or as one global switch?
-  - Which Groq models?
-  - Fallback to local models when the rate limit is hit?
-  - Should users be warned that repo code leaves the machine?
 - The other open decisions from the claude.ai design doc (22 + 5 in total). Copy that list here to track them.

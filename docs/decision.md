@@ -1,0 +1,69 @@
+# IntervIQ: decision log
+
+Every decision made on this project, of every type: process, architecture, stack, data, models, infra, privacy, UX.
+Coding agents **add a row here as soon as a decision is made**, in the same change that records it in project.md / task.md.
+
+How to add an entry:
+- Give it the next ID and today's date (YYYY-MM-DD), and put it under the matching category.
+- Write the choice, the options that were considered, and the reason (or the tradeoff that was accepted).
+- **By** is who made it. Claude never decides alone (rules.md §8), so a Claude suggestion is recorded only once Akshat agrees.
+- Never delete a row. If a decision changes, add a new row, and mark the old one `Superseded by D<n>`.
+- Open questions are not decisions. They stay under "Still open" in project.md until they are made.
+
+## Process
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D1 | 2026-12-01 | Claude doesn't make design decisions. Every unmade choice is listed with options and tradeoffs for Akshat to pick. | Keeps Akshat in control of the design. | Akshat |
+| D2 | not recorded | Coding agents never run `git` or `gh`. They write the exact commands and Akshat runs them. | Akshat is learning Git through the project and owns the repo history. | Akshat |
+| D3 | 2026-12-04 | Keep this file, `docs/decision.md`, as the log of every decision. Agents update it automatically. | Decisions were scattered across project.md and task.md. | Akshat |
+| D26 | 2026-12-04 | Branch names follow `type/short-description` (feat, fix, docs, chore, refactor, test). Commits follow Conventional Commits. See [git-workflow.md](git-workflow.md). | Other options: `type/area/desc` and `type/issue-id-desc`. This is the most common style, and it matches the commit types. | Akshat |
+| D27 | 2026-12-04 | One concern per branch and PR. Docs and code go in separate PRs. | Other option: one PR per phase (large, mixed, hard to review). Small PRs are easier to review and to revert. | Akshat |
+| D28 | 2026-12-04 | PRs are merged with **squash and merge**. | Other options: rebase and merge, or a merge commit. Akshat asked for the production default, and Claude suggested squash, the common choice for short-lived branches: one clean commit per PR on `main`. | Akshat (Claude suggested) |
+
+## Structure and architecture
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D4 | 2026-12-01 | Top-level folders are `frontend/`, `backend/` and `ai/`. They replace `apps/`. | Clearer split by area. Contents unchanged. | Akshat |
+| D5 | 2026-12-01 | Browser app: Next.js (App Router, TypeScript). | v1 had "Next.js or React". | Akshat |
+| D6 | 2026-12-01 | Relational DB: Postgres. Only the Go backend writes to it. | v1 had "SQLite or Postgres". | Akshat |
+| D7 | 2026-12-01 | Job queue: Redis Streams. Live events: Redis pub/sub. Job status lives in Postgres. Turn on AOF persistence. | Redis was already kept for pub/sub, so all messaging stays in one place with lower latency, for about 30 lines of retry code. Postgres as the queue would only win if Redis were dropped. | Akshat |
+| D8 | 2026-12-01 | Go clones repos into `data/workspace`. Python only reads them. | v1 had the ingest worker cloning. | Akshat |
+| D9 | 2026-12-01 | Go ↔ Python talk over HTTP (SSE for streaming), specified in `contracts/openapi`. | Replaced `.proto` / gRPC (v1 had "HTTP or gRPC"). | Akshat |
+| D10 | 2026-12-01 | The voice relay lives in Go. | Go already owns the session and the socket. | Akshat |
+| D11 | 2026-12-01 | The hardware profile lives in the Model Gateway, not Go. | It belongs next to the model code. | Akshat |
+
+## Data
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D12 | 2026-12-01 | 10 tables, including `users` (a single local user in v1). | Grew from the 9 proposed tables. | Akshat |
+| D13 | 2026-12-01 | A repo with interviews can't be deleted. A separate "delete with history" action removes everything in one transaction. | Protects history by default. This default can still be changed. | Akshat |
+
+## Models and providers
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D14 | 2026-12-01 | Groq is a provider option. It sits behind the Model Gateway, and its keys go in `.env`. | Free tier, fast. Groq serves chat, STT and TTS, but has no embeddings endpoint. | Akshat |
+| D15 | 2026-12-01 | Embedder: local sentence-transformers, in-process in `ai/gateway`. CPU-only PyTorch, load the model once, encode in batches, never `trust_remote_code`. | Also considered: Ollama `nomic-embed-text` and fastembed (ONNX). | Akshat |
+| D16 | 2026-12-01 | Local models run on `ANSHIKA`. Since D17, that is only the embedder. | Neither machine has a usable GPU, and `ANSHIKA` already has the toolchain. | Akshat |
+| D17 | 2026-12-04 | **No local LLM.** No Ollama, llama.cpp or vLLM. Every LLM role uses Groq. Embeddings stay local (D15). | CPU-only machines are too slow for live turns (~4–8 tokens/s). This removes the local LLM runtime and the local fallback model from the plan. | Akshat |
+| D18 | 2026-12-04 | Groq LLM: `openai/gpt-oss-120b`. | Other option: `llama-3.3-70b-versatile`. gpt-oss-120b is stronger at code and has 200k tokens/day, but only 8k tokens/min. | Akshat |
+| D19 | 2026-12-04 | Two Groq API keys. Key A: Interviewer. Key B: Planner, Evaluator and Report. | Other option: one key. Two keys double the limits. **Risk accepted:** two accounts may break Groq's terms. | Akshat |
+| D20 | 2026-12-04 | When a key hits its daily limit, the role falls back to a smaller Groq model that has its own daily limit. Which model is still open. | Other options: pause and resume after the reset, or switch to the other key. Quality is lower while the fallback is active. | Akshat |
+| D21 | 2026-12-04 | Score answers once, at the end of the interview. | Other option: after each turn (live feedback, ~2x tokens per turn). Scoring at the end stays under 8k tokens/min. Who decides follow-ups during the interview is now open. | Akshat |
+| D22 | 2026-12-04 | Embedding model: `bge-small-en-v1.5`. | Other options: `all-MiniLM-L6-v2` (only 256 tokens, cuts chunks) and `bge-base-en-v1.5` (~3x slower). It is small and fast, with 512 tokens of input. | Akshat |
+| D23 | 2026-12-04 | Provider, model, params and key are chosen **per role** in `models.yaml`. | Other option: one global switch. Per role is needed for the two-key split (D19) and the per-role fallback (D20). | Akshat |
+
+## Privacy and UX
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D24 | 2026-12-04 | Show a visible note that repo code is sent to Groq. There is no accept step. | Other options: a notice the user must accept, or no warning. | Akshat |
+
+## Docs and diagrams
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D25 | 2026-12-01 | Diagram style: dark fills with white text. Components dark blue, gateway dark purple, Redis dark red, storage dark green, open decisions dark amber with dashed borders. Direct arrows, layers as bands with numbered steps read top to bottom. | Akshat's preferred style. | Akshat |
