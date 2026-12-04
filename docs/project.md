@@ -68,16 +68,16 @@ On 1 Dec 2026, the code was split into three top-level folders: **frontend**, **
 IntervIQ/
   frontend/       Next.js (was apps/web): src/app (pages), src/features (interview, voice, report), src/components/ui, src/lib (api client generated from contracts, ws.ts)
   backend/        Go (was apps/api): cmd/server/main.go; internal/{repo, interview, report, voice, ws, clients, platform}; migrations/; gen/
-  ai/
+  ai/             uv workspace root (D29): pyproject.toml, uv.lock, .python-version (3.12), .venv (gitignored)
     agents/       Python LangGraph service (was apps/agents): src/agents/{ingest, interview, rag, platform}; tests/; evals/
     gateway/      Python Model Gateway (was apps/gateway): src/gateway/{server.py, registry, scheduler, hardware, adapters/{llm,embed,stt,tts,remote}}; models.yaml; hardware-profiles/
   contracts/      openapi/ (public.yaml, agents.yaml, gateway.yaml), jobs/ (Redis Streams schemas), events/ (pub/sub schemas)
-  packages/contracts-py/   generated Python types (uv workspace member)
+  packages/contracts-py/   generated Python types (uv workspace member). It must move under ai/ (D29); where exactly is still open
   infra/          compose.yaml, compose.gpu.yaml, runtimes/
   docs/           hld/, adr/
   data/           gitignored: workspace/, vectors/, db/
   scripts/
-  pyproject.toml (uv workspace), Makefile, .env.example, .gitignore, .editorconfig
+  Makefile, .env.example, .gitignore, .editorconfig
 ```
 
 Rules:
@@ -115,6 +115,7 @@ The LLM part of the model-runtimes layer above is no longer used. The GPU schedu
 ## Still open
 - Groq adapter: its own adapter (Claude suggests this: Groq is the only LLM provider, and the adapter can read Groq's rate-limit headers directly) or a config entry for an OpenAI-compatible remote adapter
 - Which smaller Groq model is the daily-limit fallback (D20)
+- Where `contracts-py` goes inside the `ai/` workspace (D29), for example `ai/contracts-py`. Needed by AI Phase 6
 - Who chooses "follow up, next topic or end" during the interview, now that scoring happens at the end (D21): the Interviewer itself, or a light per-turn check
 - LangGraph checkpoint store (Redis or SQL)
 - Vector store (pgvector or a separate store)

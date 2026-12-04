@@ -33,6 +33,7 @@ How to add an entry:
 | D9 | 2026-12-01 | Go ↔ Python talk over HTTP (SSE for streaming), specified in `contracts/openapi`. | Replaced `.proto` / gRPC (v1 had "HTTP or gRPC"). | Akshat |
 | D10 | 2026-12-01 | The voice relay lives in Go. | Go already owns the session and the socket. | Akshat |
 | D11 | 2026-12-01 | The hardware profile lives in the Model Gateway, not Go. | It belongs next to the model code. | Akshat |
+| D29 | 2026-12-04 | The uv workspace root is `ai/`, not the repo root. `ai/pyproject.toml`, `ai/uv.lock`, `ai/.python-version` (Python 3.12, to match `ANSHIKA`) and `ai/.venv` all live there, and the members are `gateway` and `agents`. | Other option: the repo root, as first planned in project.md. Python is only used in `ai/`, so the root stays free of Python files. Side effect: `packages/contracts-py` must move under `ai/`, because uv workspace members must be inside the root (still open). | Akshat |
 
 ## Data
 
