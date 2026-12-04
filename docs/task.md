@@ -7,7 +7,7 @@ Project info and architecture: [project.md](project.md).
 
 How to read this file:
 - `[ ]` means to do and `[x]` means done.
-- **Decide:** marks a choice for Akshat to make. Claude doesn't pick it. The options are under "Still open" in project.md.
+- **Decide:** marks a choice for Akshat to make. Claude doesn't pick it. The options are under "Still open" in project.md, and the choices made are logged in [decision.md](decision.md) (`D<n>`).
 - Each phase ends with **Done when**, the check that the phase is finished.
 
 ---
@@ -18,36 +18,36 @@ How to read this file:
 Until the backend exists, every AI phase is run and tested through small dev scripts (CLI) on a local repo folder.
 
 ### AI Phase 0: setup and decisions
-- [x] **Decide:** which machine runs the local models: `ANSHIKA` (both machines are CPU only, see project.md)
-- [ ] **Decide:** local LLM runtime (Ollama, llama.cpp or vLLM)
-- [ ] **Decide:** the Groq details (which roles, own adapter or OpenAI-compatible remote, per role or global switch, which models, rate-limit fallback, privacy warning)
-- [ ] **Decide:** Groq LLM model (`openai/gpt-oss-120b` or `llama-3.3-70b-versatile`)
-- [ ] **Decide:** one Groq API key, or two keys split by usage
-- [ ] **Decide:** score answers after each turn, or once at the end of the interview
-- [ ] **Decide:** local fallback LLM for when the Groq daily limit is hit (`qwen2.5-coder:3b`, `llama3.2:3b` or `gpt-oss:20b`)
-- [ ] **Decide:** sentence-transformers embedding model (`bge-small-en-v1.5`, `all-MiniLM-L6-v2` or `bge-base-en-v1.5`)
+- [x] **Decide:** which machine runs the local models: `ANSHIKA` (both machines are CPU only, see project.md). Since D17 this is only the embedder
+- [x] **Decide:** local LLM runtime: **none**, no local LLM. Every LLM role uses Groq (D17)
+- [ ] **Decide:** the Groq details. Settled: all LLM roles (D17), per role (D23), smaller Groq model on the daily limit (D20), note that code leaves the machine (D24). **Waiting for Akshat:** own Groq adapter (Claude suggests it) or an OpenAI-compatible remote
+- [x] **Decide:** Groq LLM model: `openai/gpt-oss-120b` (D18)
+- [x] **Decide:** Groq keys: two keys. Key A: Interviewer. Key B: Planner, Evaluator and Report (D19)
+- [x] **Decide:** scoring: once at the end of the interview (D21)
+- [x] **Decide:** local fallback LLM: dropped. A smaller Groq model is the fallback instead (D20)
+- [x] **Decide:** embedding model: `bge-small-en-v1.5` (D22)
 - [ ] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members
-- [ ] Create `.env.example` (Groq key or keys, runtime URLs) and `.gitignore` (ignores `data/` and `.env`)
+- [ ] Create `.env.example` (the two Groq keys, service URLs) and `.gitignore` (ignores `data/` and `.env`)
 - [ ] Add lint, format and test tooling for both Python packages
 - **Done when:** both packages install with uv, and an empty test suite runs.
 
 ### AI Phase 1: Model Gateway core (LLM and embeddings)
 - [ ] Write the unified interface: `chat()`, `stream()`, `embed()`, `transcribe()`, `speak()`, `health()`
 - [ ] Write the model registry, which loads `models.yaml` and maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params
-- [ ] Write the local LLM adapter (chat and stream) for the chosen runtime
-- [ ] Write the Groq adapter (chat and stream), with the key from `.env`
+- [ ] Write the Groq adapter (chat and stream). Each role reads its key from the env var named in `models.yaml`
 - [ ] Write the embedding adapter with sentence-transformers (CPU-only PyTorch; load the model once, encode in batches, never `trust_remote_code`)
 - [ ] Add per-role params in `models.yaml`: `max_tokens`, `reasoning_effort`, and the name of the env var holding the role's API key (never the key itself)
 - [ ] Add a token budget per API key and model: count tokens before sending and hold calls that would break the tokens-per-minute limit
 - [ ] Retry on Groq 429 using the `retry-after` header (per-minute limit), with a capped number of retries
-- [ ] Add the local fallback: on a daily-limit 429, switch the role to the local fallback model with a trimmed prompt (~1k tokens: current question, one snippet, last turn), and report "offline mode" in the response
-- [ ] Queue evaluator calls made in offline mode and run them on Groq once the limit resets
+- [ ] **Decide:** the smaller Groq fallback model (D20)
+- [ ] Add the fallback: on a daily-limit 429, switch the role to the smaller Groq fallback model, and report "fallback mode" in the response
+- [ ] Queue evaluator calls made in fallback mode and run them on the main model once the limit resets
 - [ ] Add a structured-JSON helper: request a fixed shape, validate it, and ask once more if it doesn't match
 - [ ] Add an HTTP server for the gateway (`server.py`) with a health endpoint
 - [ ] **Decide:** the model for each role (needs the model benchmark below)
-- [ ] Model benchmark: test the candidate LLMs and embedders for speed and quality on the chosen machine, and on Groq
-- [ ] Add tests: the registry, both adapters (against a stub server), the JSON retry, the token budget, the 429 retry and the fallback switch
-- **Done when:** a role switches between the local model and Groq by editing only `models.yaml`, with no code change, and a stubbed daily-limit 429 switches the role to the local fallback.
+- [ ] Model benchmark: test the candidate Groq models for quality and token use, and the embedder for speed on `ANSHIKA`
+- [ ] Add tests: the registry, the Groq and embedding adapters (against a stub server), the JSON retry, the token budget, the 429 retry and the fallback switch
+- **Done when:** a role's model and key change by editing only `models.yaml`, with no code change, and a stubbed daily-limit 429 switches the role to the smaller Groq fallback model.
 
 ### AI Phase 2: RAG module (ingest pipeline)
 - [ ] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
@@ -73,6 +73,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
 - [ ] **Decide:** the difficulty scale
+- [ ] **Decide:** who chooses "follow up, next topic or end" during the interview, now that scoring happens once at the end (D21): the Interviewer itself, or a light per-turn check
 - [ ] **Decide:** where checkpoints are stored (Redis or SQL)
 - [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached
 - [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
@@ -80,7 +81,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end
 - [ ] Summarise the history: keep the last 2 turns word for word and fold older turns into a running summary (~150 tokens)
 - [ ] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message
-- [ ] Write the interview graph (`graph.py`, part 2) with the Interviewer ⇄ Evaluator loop (per turn or at the end, as decided) and checkpointing
+- [ ] Write the interview graph (`graph.py`, part 2): the Interviewer loop, with the Evaluator run once at the end (D21), and checkpointing
 - [ ] Log tokens used per role per interview, to check the ~30–40k target
 - [ ] Add a dev script for a text interview in the terminal
 - **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens.
@@ -105,8 +106,8 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** an audio file is transcribed and a question is spoken, both through the gateway.
 
 ### AI Phase 8: scheduling, quality and observability
-- [ ] Add the hardware profile (detects GPU and VRAM) and presets in `hardware-profiles/`
-- [ ] Add the GPU scheduler (priority queue where a live interview turn beats ingest; loads and unloads models)
+- [ ] Add the hardware profile (detects GPU and VRAM) and presets in `hardware-profiles/`. With no local LLM (D17) this may not be needed: check with Akshat before Phase 8
+- [ ] Add the GPU scheduler (priority queue where a live interview turn beats ingest; loads and unloads models). Same check as above (D17)
 - [ ] Add evals (`evals/`) to measure question quality and grading consistency
 - [ ] **Decide:** observability tools (logs, metrics, LLM traces)
 - [ ] Add structured logs and LLM tracing
@@ -157,13 +158,13 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** the app builds and calls the backend health endpoint.
 
 ### Frontend Phase 2: submit and ingest
-- [ ] Add the Submit page (GitHub URL) and the Progress page (live over WebSocket)
+- [ ] Add the Submit page (GitHub URL), with a visible note that repo code is sent to Groq (D24), and the Progress page (live over WebSocket)
 - [ ] Add the repo summary
 - **Done when:** the whole ingest can be watched in the browser.
 
 ### Frontend Phase 3: configure and interview
 - [ ] Add the Configure page (difficulty, areas, voice on or off)
-- [ ] Add the interview screen: chat with streamed questions, transcript, code viewer, and an "offline mode, responses are slower" notice when the fallback is active
+- [ ] Add the interview screen: chat with streamed questions, transcript, code viewer, and a "fallback mode, answers may be weaker" notice when the smaller Groq model is active (D20)
 - **Done when:** a text interview can be done in the browser.
 
 ### Frontend Phase 4: voice

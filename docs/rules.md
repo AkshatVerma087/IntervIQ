@@ -59,7 +59,7 @@ Every coding agent working in this repo must follow these rules. If a task would
 
 ## 8. Decisions
 - **Don't make design decisions alone.** If a task needs a choice that isn't settled in project.md (a library, model, store, limit or scale), stop and ask Akshat, with the options and tradeoffs.
-- Once a choice is made, record it in project.md and remove it from "Still open".
+- Once a choice is made, add it to [decision.md](decision.md) right away (next `D<n>`, date, options, reason, who decided), record it in project.md, and remove it from "Still open". This covers every type of decision: process, architecture, stack, data, models, infra, privacy and UX.
 
 ## 9. Testing
 - Every task that adds behaviour adds or updates tests for it.
@@ -69,6 +69,7 @@ Every coding agent working in this repo must follow these rules. If a task would
 ## 10. Git
 - Never commit `.env`, `data/`, secrets, large binaries, model weights or cloned repos.
 - Make small, focused commits with clear messages.
+- Follow [git-workflow.md](git-workflow.md): `type/short-description` branches, Conventional Commits, one concern per PR, squash and merge.
 - **Never run git or GitHub commands yourself** (`git`, `gh`: commit, push, pull, branch, merge, PR, etc.). Write out the exact commands and let Akshat run them. This covers the agent's own actions, not app code that clones submitted repos.
 
 ## 11. Tracking tasks
