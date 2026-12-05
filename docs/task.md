@@ -17,10 +17,10 @@ How to read this file:
 `ai/gateway/` is the Model Gateway and `ai/agents/` is the LangGraph service.
 Until the backend exists, every AI phase is run and tested through small dev scripts (CLI) on a local repo folder.
 
-### AI Phase 0: setup and decisions
+### AI Phase 0: setup and decisions ✅ (2026-12-05)
 - [x] **Decide:** which machine runs the local models: `ANSHIKA` (both machines are CPU only, see project.md). Since D17 this is only the embedder
 - [x] **Decide:** local LLM runtime: **none**, no local LLM. Every LLM role uses Groq (D17)
-- [ ] **Decide:** the Groq details. Settled: all LLM roles (D17), per role (D23), smaller Groq model on the daily limit (D20), note that code leaves the machine (D24). **Waiting for Akshat:** own Groq adapter (Claude suggests it) or an OpenAI-compatible remote
+- [x] **Decide:** the Groq details: all LLM roles (D17), per role (D23), smaller Groq model on the daily limit (D20), note that code leaves the machine (D24), own Groq adapter (D32)
 - [x] **Decide:** Groq LLM model: `openai/gpt-oss-120b` (D18)
 - [x] **Decide:** Groq keys: two keys. Key A: Interviewer. Key B: Planner, Evaluator and Report (D19)
 - [x] **Decide:** scoring: once at the end of the interview (D21)
@@ -28,13 +28,13 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] **Decide:** embedding model: `bge-small-en-v1.5` (D22)
 - [x] Install uv. Set up the Python uv workspace with `ai/gateway` and `ai/agents` as members. The workspace root is `ai/` (D29)
 - [x] Create `.env.example` (the two Groq keys; later phases add their own settings) and `.gitignore` (ignores `.env`, `data/`, key and certificate files, `.venv/` and Python caches)
-- [ ] Add lint, format and test tooling for both Python packages
+- [x] Add lint, format and test tooling for both Python packages: ruff and pytest, in one `dev` group with shared config at the `ai/` root (D30, D31)
 - **Done when:** both packages install with uv, and an empty test suite runs.
 
 ### AI Phase 1: Model Gateway core (LLM and embeddings)
 - [ ] Write the unified interface: `chat()`, `stream()`, `embed()`, `transcribe()`, `speak()`, `health()`
 - [ ] Write the model registry, which loads `models.yaml` and maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params
-- [ ] Write the Groq adapter (chat and stream). Each role reads its key from the env var named in `models.yaml`
+- [ ] Write the Groq adapter (chat and stream), its own adapter on the `groq` SDK (D32). Each role reads its key from the env var named in `models.yaml`
 - [ ] Write the embedding adapter with sentence-transformers (CPU-only PyTorch; load the model once, encode in batches, never `trust_remote_code`)
 - [ ] Add per-role params in `models.yaml`: `max_tokens`, `reasoning_effort`, and the name of the env var holding the role's API key (never the key itself)
 - [ ] Add a token budget per API key and model: count tokens before sending and hold calls that would break the tokens-per-minute limit
