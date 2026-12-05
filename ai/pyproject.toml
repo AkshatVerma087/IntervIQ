@@ -1,2 +1,24 @@
 [tool.uv.workspace]
 members = ["gateway", "agents"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest tests are built on assert, which S101 flags.
+"**/tests/**" = ["S101"]
+
+[tool.pytest]
+testpaths = ["gateway/tests", "agents/tests"]
+addopts = ["--import-mode=importlib"]
+strict = true

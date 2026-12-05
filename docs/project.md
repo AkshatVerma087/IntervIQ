@@ -68,7 +68,7 @@ On 1 Dec 2026, the code was split into three top-level folders: **frontend**, **
 IntervIQ/
   frontend/       Next.js (was apps/web): src/app (pages), src/features (interview, voice, report), src/components/ui, src/lib (api client generated from contracts, ws.ts)
   backend/        Go (was apps/api): cmd/server/main.go; internal/{repo, interview, report, voice, ws, clients, platform}; migrations/; gen/
-  ai/             uv workspace root (D29): pyproject.toml, uv.lock, .python-version (3.12), .venv (gitignored)
+  ai/             uv workspace root (D29): pyproject.toml (also holds the shared dev group, ruff and pytest config: D30, D31), uv.lock, .python-version (3.12), .venv (gitignored)
     agents/       Python LangGraph service (was apps/agents): src/agents/{ingest, interview, rag, platform}; tests/; evals/
     gateway/      Python Model Gateway (was apps/gateway): src/gateway/{server.py, registry, scheduler, hardware, adapters/{llm,embed,stt,tts,remote}}; models.yaml; hardware-profiles/
   contracts/      openapi/ (public.yaml, agents.yaml, gateway.yaml), jobs/ (Redis Streams schemas), events/ (pub/sub schemas)
@@ -110,10 +110,10 @@ Rules:
 
 ## Decisions of 4 Dec 2026
 The full log is in [decision.md](decision.md). In short: **no local LLM**, so every LLM role uses Groq `openai/gpt-oss-120b` (D17, D18). There are two Groq keys (A: Interviewer; B: Planner, Evaluator and Report) (D19). On a daily-limit 429 a role falls back to a smaller Groq model (D20). Answers are scored once at the end (D21). The embedder is `bge-small-en-v1.5` (D22). Provider, model, params and key are set per role in `models.yaml` (D23). The Submit page shows a note that code is sent to Groq (D24).
+On 5 Dec 2026: Groq gets its own adapter on the official `groq` SDK (D32), and the Python dev tools are ruff and pytest, shared at the `ai/` root (D30, D31).
 The LLM part of the model-runtimes layer above is no longer used. The GPU scheduler and the hardware profile may not be needed: check before AI Phase 8.
 
 ## Still open
-- Groq adapter: its own adapter (Claude suggests this: Groq is the only LLM provider, and the adapter can read Groq's rate-limit headers directly) or a config entry for an OpenAI-compatible remote adapter
 - Which smaller Groq model is the daily-limit fallback (D20)
 - Where `contracts-py` goes inside the `ai/` workspace (D29), for example `ai/contracts-py`. Needed by AI Phase 6
 - Who chooses "follow up, next topic or end" during the interview, now that scoring happens at the end (D21): the Interviewer itself, or a light per-turn check
