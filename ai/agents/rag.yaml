@@ -1,0 +1,6 @@
+files:
+  max_file_bytes: 10000000
+  max_files: 5000
+  skip_dirs: 
+  [.git, node_modules, vendor, .venv, .idea, __pycache__, .pytest_cache, .mypy_cache, .vscode, dist, build, target, out, .next, .nuxt, .cache, .parcel-cache, .vercel, .serverless, .firebase, .terraform, .gradle, .dart_tool, coverage, .nyc_output, .sass-cache, .parcel-cache, .serverless, .firebase, .terraform, .gradle, .dart_tool, coverage, .nyc_output, .sass-cache]
+  
