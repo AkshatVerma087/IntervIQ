@@ -51,6 +51,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** a role's model and key change by editing only `models.yaml`, with no code change, and a stubbed daily-limit 429 switches the role to the smaller Groq fallback model.
 
 ### AI Phase 2: RAG module (ingest pipeline)
+- [x] **Decide:** file filter: pathspec for `.gitignore` (D40), settings in `ai/agents/rag.yaml` (D41), 1 MB / 5,000 files / NUL-byte binary check (D42), too many files fails the ingest (D43)
 - [ ] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
 - [ ] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
 - [ ] **Decide:** which languages are supported first

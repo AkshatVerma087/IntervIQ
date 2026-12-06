@@ -112,6 +112,7 @@ Rules:
 The full log is in [decision.md](decision.md). In short: **no local LLM**, so every LLM role uses Groq `openai/gpt-oss-120b` (D17, D18). All roles share one Groq key, `GROQ_API_KEY` (D38, replacing the two keys of D19). On a daily-limit 429 a role falls back to a smaller Groq model (D20). Answers are scored once at the end (D21). The embedder is `bge-small-en-v1.5` (D22). Provider, model, params and key are set per role in `models.yaml` (D23). The Submit page shows a note that code is sent to Groq (D24).
 On 5 Dec 2026: Groq gets its own adapter on the official `groq` SDK (D32), and the Python dev tools are ruff and pytest, shared at the `ai/` root (D30, D31).
 On 6 Dec 2026: the gateway's HTTP server is FastAPI + uvicorn (D34). The token budget counts tokens with tiktoken and corrects itself from Groq's rate-limit headers (D35). The daily-limit fallback model is `openai/gpt-oss-20b` (D36). Queuing evaluator calls during a daily limit moves to AI Phase 6 (D37). Every role uses `gpt-oss-120b`. After the benchmark, the interviewer is capped at 512 completion tokens and the report uses low reasoning (D39).
+On 7 Dec 2026 (AI Phase 2): the RAG file filter uses pathspec for `.gitignore` (D40). RAG settings live in `ai/agents/rag.yaml` (D41). Files over 1 MB and binaries are skipped, and a repo with more than 5,000 files fails the ingest (D42, D43).
 The LLM part of the model-runtimes layer above is no longer used. The GPU scheduler and the hardware profile may not be needed: check before AI Phase 8.
 
 ## Still open
