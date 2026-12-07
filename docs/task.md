@@ -70,6 +70,9 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the ingest graph (`graph.py`, part 1)
 - [ ] Cache the repo profile and the planner output by repo URL + commit SHA, so re-interviewing the same commit makes no Analyzer or Planner calls
 - [ ] Add progress callbacks for the event publisher (only logged for now)
+- [ ] **Decide:** the RAG limits set in Phase 2 (log as D52): `/embed` max 256 texts and 20,000 chars per text; embed batch 64 and timeout 120 s; retriever top_k 8, candidates 30, rrf_k 60
+- [ ] Tune retrieval ranking: code should outrank long doc chunks (`teaching/`, `docs/`), and the function that does the work should beat its tests (Phase 2 check: `_is_indexable` was only #8 for "how are symlinks rejected"). Add a small set of query → expected file:line cases to measure it
+- [ ] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`), exported from the gateway's FastAPI app, with a test that fails if the app and the file drift apart
 - **Done when:** the dev script prints a sensible repo profile for a real repo.
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
