@@ -4,9 +4,17 @@ version = "0.1.0"
 description = "IntervIQ LangGraph service: ingest, interview and report agents."
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "pathspec>=1.1.1",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
+    "sqlite-vec>=0.1.9",
+    "tree-sitter>=0.27.0",
+    "tree-sitter-go>=0.25.0",
+    "tree-sitter-java>=0.23.5",
+    "tree-sitter-javascript>=0.25.0",
+    "tree-sitter-python>=0.25.0",
+    "tree-sitter-typescript>=0.23.2",
 ]
 
 [build-system]

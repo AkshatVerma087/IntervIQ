@@ -45,3 +45,5 @@ embedder: # D15, D22
   provider: sentence-transformers
   model: BAAI/bge-small-en-v1.5
   batch_size: 32
+  max_texts: 256
+  max_text_chars: 20000

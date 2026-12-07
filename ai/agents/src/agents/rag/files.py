@@ -1,4 +1,4 @@
-"""File filter (D40, D42, D43): picks the files of a cloned repo worth indexing.
+"""File filter: picks the files of a cloned repo worth indexing.
 
 The repo is untrusted: symlinks are never followed and every file must stay
 inside the repo folder (rules.md §3).
@@ -13,12 +13,11 @@ from pathspec import GitIgnoreSpec
 
 from .config import FileLimits
 
-# git's own binary check looks at the first 8 KB (D42).
-_SNIFF_BYTES = 8192
+_SNIFF_BYTES = 8192  # git checks the first 8 KB for a zero byte
 
 
 class RepoTooLargeError(Exception):
-    """The repo has more files to index than max_files (D43)."""
+    """The repo has more files to index than max_files."""
 
 
 def list_source_files(root: Path, limits: FileLimits) -> list[Path]:
@@ -35,29 +34,26 @@ def list_source_files(root: Path, limits: FileLimits) -> list[Path]:
 
 
 def _gitignore(root: Path) -> GitIgnoreSpec:
-    # Only the root .gitignore; skip_dirs already covers the big nested folders.
     file = root / ".gitignore"
     if file.is_symlink() or not file.is_file():
         return GitIgnoreSpec.from_lines([])
-    return GitIgnoreSpec.from_lines(
-        file.read_text(encoding="utf-8", errors="replace").splitlines()
-    )
+    lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
+    return GitIgnoreSpec.from_lines(lines)
 
 
 def _walk(
     root: Path, skip_dirs: frozenset[str], ignored: GitIgnoreSpec
 ) -> Iterator[Path]:
-    for dirpath, dirnames, filenames in os.walk(root):
-        here = Path(dirpath)
+    for folder, subfolders, files in os.walk(root):
+        here = Path(folder)
         rel = here.relative_to(root)
-        # Editing dirnames in place stops os.walk from going into those folders.
         # Folders get a trailing "/" so gitignore folder patterns like build/ match.
-        dirnames[:] = [
+        subfolders[:] = [
             d
-            for d in dirnames
+            for d in subfolders
             if d not in skip_dirs and not ignored.match_file(f"{(rel / d).as_posix()}/")
         ]
-        for name in filenames:
+        for name in files:
             if not ignored.match_file((rel / name).as_posix()):
                 yield here / name
 
@@ -65,7 +61,9 @@ def _walk(
 def _is_indexable(path: Path, root: Path, max_bytes: int) -> bool:
     # lstat describes a symlink itself, so S_ISREG rejects links, devices and pipes.
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= max_bytes:
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    if info.st_size == 0 or info.st_size > max_bytes:
         return False
     if not path.resolve().is_relative_to(root):
         return False
