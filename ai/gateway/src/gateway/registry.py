@@ -36,6 +36,9 @@ class EmbedderRole(_Config):
     provider: Literal["sentence-transformers"]
     model: str
     batch_size: int = Field(gt=0)
+    # Request limits for POST /embed.
+    max_texts: int = Field(gt=0)
+    max_text_chars: int = Field(gt=0)
 
 
 class Registry(_Config):

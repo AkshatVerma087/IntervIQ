@@ -1,0 +1,45 @@
+files:
+  max_file_bytes: 1000000
+  max_files: 5000
+  skip_dirs:
+    - .git
+    - node_modules
+    - vendor
+    - .venv
+    - .idea
+    - .vscode
+    - __pycache__
+    - .pytest_cache
+    - .mypy_cache
+    - .ruff_cache
+    - .claude
+    - dist
+    - build
+    - target
+    - out
+    - .next
+    - .nuxt
+    - .cache
+    - .parcel-cache
+    - .vercel
+    - .serverless
+    - .firebase
+    - .terraform
+    - .gradle
+    - .dart_tool
+    - coverage
+    - .nyc_output
+    - .sass-cache
+
+chunker:
+  max_lines: 50
+  overlap_lines: 5
+
+embed:
+  batch_size: 64
+  timeout_s: 120
+
+retriever:
+  top_k: 8
+  candidates: 30
+  rrf_k: 60

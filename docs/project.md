@@ -22,11 +22,11 @@ Inspiration: [AienTech/dossier](https://github.com/AienTech/dossier) (AGPL, so b
 | 1 | **Browser** (Next.js, App Router, TypeScript) | Pages to submit a repo, watch progress and configure an interview; the interview screen (chat, transcript, code viewer); mic and speaker; WebSocket client; report and history |
 | 2 | **Go backend** | REST API (`/api/repos`, `/api/interviews`, `/api/reports`); session manager (state machine, one turn at a time); WebSocket hub (one socket per session); history and report service; repo fetcher (validates the URL, enforces size limits, clones into `data/workspace`); job producer (XADD to a Redis Stream, job status kept in Postgres); voice relay (calls the gateway's `transcribe()` and `speak()`) |
 | 3 | **Redis** | Job queue on Redis Streams (consumer group, retries, dead-letter stream); event bus over pub/sub (progress, question tokens, status); session cache and turn lock; LangGraph checkpoints in Redis or SQL (*open*) |
-| 4 | **Python AI service** (LangGraph) | Ingest worker (XREADGROUP, XACK when done); internal HTTP API (StartInterview, SubmitTurn, GetReport, streaming over SSE); event publisher. Agents: Ingest → Analyzer → Planner → Interviewer ⇄ Evaluator (loop) → Report, all sharing one state (repo, profile, plan, transcript, evaluations). RAG module: file filter, tree-sitter chunker, embed pipeline, retriever (hybrid search *open*) |
+| 4 | **Python AI service** (LangGraph) | Ingest worker (XREADGROUP, XACK when done); internal HTTP API (StartInterview, SubmitTurn, GetReport, streaming over SSE); event publisher. Agents: Ingest → Analyzer → Planner → Interviewer ⇄ Evaluator (loop) → Report, all sharing one state (repo, profile, plan, transcript, evaluations). RAG module: file filter, tree-sitter chunker, embed pipeline, retriever (hybrid: vector + keyword, D51) |
 | 5 | **Model Gateway** (Python) | One interface: `chat()`, `stream()`, `embed()`, `transcribe()`, `speak()`, `health()`. A model registry (`models.yaml`) maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params. A GPU scheduler and hardware profile detect GPU and VRAM, pick model sizes, load and unload models, and give a live interview turn priority over ingest. Adapters for LLM, embedding, STT, TTS and remote (optional) |
 | 6 | **Model runtimes** (*all open*) | LLM: Ollama, llama.cpp or vLLM. Embedding model: code-aware or general. STT: faster-whisper, whisper.cpp or Vosk. TTS: Piper, Kokoro or XTTS. Remote endpoint: optional, supplied by the user |
 
-Storage (local disk): **Postgres** (only Go writes to it), the **repo workspace** (cloned repos), and a **vector store** (pgvector in Postgres or a separate store: *open*).
+Storage (local disk): **Postgres** (only Go writes to it), the **repo workspace** (cloned repos), and a **vector store**: one SQLite + sqlite-vec file per ingested repo commit, written by the agents service (D50).
 Observability for every service (structured logs, metrics, LLM traces): tools *open*.
 
 ### What changed from v1 to v2
@@ -112,14 +112,13 @@ Rules:
 The full log is in [decision.md](decision.md). In short: **no local LLM**, so every LLM role uses Groq `openai/gpt-oss-120b` (D17, D18). All roles share one Groq key, `GROQ_API_KEY` (D38, replacing the two keys of D19). On a daily-limit 429 a role falls back to a smaller Groq model (D20). Answers are scored once at the end (D21). The embedder is `bge-small-en-v1.5` (D22). Provider, model, params and key are set per role in `models.yaml` (D23). The Submit page shows a note that code is sent to Groq (D24).
 On 5 Dec 2026: Groq gets its own adapter on the official `groq` SDK (D32), and the Python dev tools are ruff and pytest, shared at the `ai/` root (D30, D31).
 On 6 Dec 2026: the gateway's HTTP server is FastAPI + uvicorn (D34). The token budget counts tokens with tiktoken and corrects itself from Groq's rate-limit headers (D35). The daily-limit fallback model is `openai/gpt-oss-20b` (D36). Queuing evaluator calls during a daily limit moves to AI Phase 6 (D37). Every role uses `gpt-oss-120b`. After the benchmark, the interviewer is capped at 512 completion tokens and the report uses low reasoning (D39).
+On 7 Dec 2026: the RAG file filter. It reads the root `.gitignore` with pathspec (D40). Its limits live in `ai/agents/rag.yaml`, validated by pydantic (D41). It skips binaries (a zero byte in the first 8 KB), symlinks and anything outside the repo (D42), and files over 1 MB (D44). A repo with more than 5000 indexable files fails with a clear error (D43). The chunker parses Python, JS, TS, Go and Java with tree-sitter, one grammar package per language (D45, D46), and cuts every other file into overlapping line windows (D47) of at most 50 lines with 5 lines of overlap (D48). Agents reach the embedder over HTTP, `POST /embed` on the gateway (D49). Vectors go in one SQLite + sqlite-vec file per repo commit (D50), and the retriever merges vector and FTS5 keyword results (D51).
 The LLM part of the model-runtimes layer above is no longer used. The GPU scheduler and the hardware profile may not be needed: check before AI Phase 8.
 
 ## Still open
 - Where `contracts-py` goes inside the `ai/` workspace (D29), for example `ai/contracts-py`. Needed by AI Phase 6
 - Who chooses "follow up, next topic or end" during the interview, now that scoring happens at the end (D21): the Interviewer itself, or a light per-turn check
 - LangGraph checkpoint store (Redis or SQL)
-- Vector store (pgvector or a separate store)
-- Hybrid search in the retriever
 - Difficulty scale
 - STT and TTS engines (local or Groq)
 - Observability tooling

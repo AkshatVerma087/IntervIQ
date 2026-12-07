@@ -50,16 +50,16 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Add tests: the registry, the Groq and embedding adapters (against a stub server), the JSON retry, the token budget, the 429 retry and the fallback switch
 - **Done when:** a role's model and key change by editing only `models.yaml`, with no code change, and a stubbed daily-limit 429 switches the role to the smaller Groq fallback model.
 
-### AI Phase 2: RAG module (ingest pipeline)
-- [ ] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
-- [ ] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
-- [ ] **Decide:** which languages are supported first
-- [ ] Write the embed pipeline (sends chunks in batches to the gateway's `embed()`)
-- [ ] **Decide:** vector store (pgvector or a separate store)
-- [ ] Write the vector store interface and its first implementation
-- [ ] Write the retriever
-- [ ] **Decide:** hybrid search (vector only, or vector plus keyword)
-- [ ] Add a dev script that ingests a local repo folder and runs a test query
+### AI Phase 2: RAG module (ingest pipeline) ✅ (2026-12-07)
+- [x] Write the file filter (respects gitignore; skips vendor folders, binaries and oversized files)
+- [x] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
+- [x] **Decide:** which languages are supported first: Python, JS, TS, Go, Java, one grammar package each; other files get line-window chunks (D45–D47)
+- [x] Write the embed pipeline (sends chunks in batches to the gateway's `embed()`)
+- [x] **Decide:** vector store: SQLite + sqlite-vec, one file per repo commit (D50); embeds go over HTTP `POST /embed` (D49)
+- [x] Write the vector store interface and its first implementation
+- [x] Write the retriever
+- [x] **Decide:** hybrid search: vector + FTS5 keyword, merged with reciprocal rank fusion (D51)
+- [x] Add a dev script that ingests a local repo folder and runs a test query (`agents/scripts/ingest_local.py`)
 - **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
 
 ### AI Phase 3: ingest graph and Analyzer agent
@@ -70,6 +70,9 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the ingest graph (`graph.py`, part 1)
 - [ ] Cache the repo profile and the planner output by repo URL + commit SHA, so re-interviewing the same commit makes no Analyzer or Planner calls
 - [ ] Add progress callbacks for the event publisher (only logged for now)
+- [ ] **Decide:** the RAG limits set in Phase 2 (log as D52): `/embed` max 256 texts and 20,000 chars per text; embed batch 64 and timeout 120 s; retriever top_k 8, candidates 30, rrf_k 60
+- [ ] Tune retrieval ranking: code should outrank long doc chunks (`teaching/`, `docs/`), and the function that does the work should beat its tests (Phase 2 check: `_is_indexable` was only #8 for "how are symlinks rejected"). Add a small set of query → expected file:line cases to measure it
+- [ ] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`), exported from the gateway's FastAPI app, with a test that fails if the app and the file drift apart
 - **Done when:** the dev script prints a sensible repo profile for a real repo.
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
