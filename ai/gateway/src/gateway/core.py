@@ -28,8 +28,20 @@ class Gateway:
     async def aclose(self) -> None:
         await self._llm.aclose()
 
-    async def chat(self, role: str, messages: list[Message]) -> Completion:
-        return await self._llm.chat(role, self.registry.role(role), messages)
+    async def chat(
+        self,
+        role: str,
+        messages: list[Message],
+        json_schema: dict[str, Any] | None = None,
+    ) -> Completion:
+        """`json_schema` ({"name", "schema"}) asks for JSON of that shape."""
+        llm_role = self.registry.role(role)
+        if json_schema is None:
+            return await self._llm.chat(role, llm_role, messages)
+        response_format = {"type": "json_schema", "json_schema": json_schema}
+        return await self._llm.chat(
+            role, llm_role, messages, response_format=response_format
+        )
 
     async def stream(self, role: str, messages: list[Message]) -> TextStream:
         return await self._llm.stream(role, self.registry.role(role), messages)
@@ -38,18 +50,9 @@ class Gateway:
         self, role: str, messages: list[Message], schema: type[T]
     ) -> tuple[T, Completion]:
         """Ask for JSON matching `schema`. If the reply doesn't match, ask once more."""
-        llm_role = self.registry.role(role)
-        response_format: dict[str, Any] = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": schema.__name__,
-                "schema": schema.model_json_schema(),
-            },
-        }
+        json_schema = {"name": schema.__name__, "schema": schema.model_json_schema()}
         for attempt in range(2):
-            completion = await self._llm.chat(
-                role, llm_role, messages, response_format=response_format
-            )
+            completion = await self.chat(role, messages, json_schema)
             try:
                 return schema.model_validate_json(completion.text), completion
             except ValidationError as e:

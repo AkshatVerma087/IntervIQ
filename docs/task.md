@@ -62,18 +62,21 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Add a dev script that ingests a local repo folder and runs a test query (`agents/scripts/ingest_local.py`)
 - **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
 
-### AI Phase 3: ingest graph and Analyzer agent
-- [ ] Define the shared LangGraph state (repo, profile, plan, transcript, evaluations)
-- [ ] Write the Ingest agent node (wraps the RAG pipeline)
-- [ ] Write the Analyzer agent: a map-reduce over modules that produces architecture, patterns, risks and key files
-- [ ] Make the output match the `repo_profiles` columns (summary, languages, architecture, modules, patterns, risks, key_files)
-- [ ] Write the ingest graph (`graph.py`, part 1)
-- [ ] Cache the repo profile and the planner output by repo URL + commit SHA, so re-interviewing the same commit makes no Analyzer or Planner calls
-- [ ] Add progress callbacks for the event publisher (only logged for now)
-- [ ] **Decide:** the RAG limits set in Phase 2 (log as D52): `/embed` max 256 texts and 20,000 chars per text; embed batch 64 and timeout 120 s; retriever top_k 8, candidates 30, rrf_k 60
-- [ ] Tune retrieval ranking: code should outrank long doc chunks (`teaching/`, `docs/`), and the function that does the work should beat its tests (Phase 2 check: `_is_indexable` was only #8 for "how are symlinks rejected"). Add a small set of query → expected file:line cases to measure it
-- [ ] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`), exported from the gateway's FastAPI app, with a test that fails if the app and the file drift apart
-- **Done when:** the dev script prints a sensible repo profile for a real repo.
+### AI Phase 3: ingest graph and Analyzer agent ✅ (2026-12-08)
+- [x] Define the shared LangGraph state (repo, profile, plan, transcript, evaluations) (`agents/state.py`)
+- [x] Write the Ingest agent node (wraps the RAG pipeline)
+- [x] **Decide:** how agents reach the LLM: the gateway's `POST /chat` (D54)
+- [x] **Decide:** the Analyzer's modules and input: folders, digest only (D55)
+- [x] Write the Analyzer agent: a map-reduce over modules that produces architecture, patterns, risks and key files (`agents/ingest/analyzer.py`)
+- [x] Make the output match the `repo_profiles` columns (summary, languages, architecture, modules, patterns, risks, key_files)
+- [x] Write the ingest graph (`graph.py`, part 1)
+- [x] **Decide:** where the cache lives: inside the per-commit SQLite index (D56)
+- [x] Cache the repo profile by repo URL + commit SHA, so re-interviewing the same commit makes no ingest or Analyzer calls. The planner output uses the same cache (`plan` key) once the Planner exists in AI Phase 4
+- [x] Add progress callbacks for the event publisher (only logged for now)
+- [x] **Decide:** the RAG limits set in Phase 2: kept (D52)
+- [x] Tune retrieval ranking: path weights plus FTS5 stemming (D57). Cases in `agents/evals/retrieval.yaml`, measured with `agents/scripts/eval_retrieval.py`: MRR 0.66 → 0.80, "how are symlinks rejected" #7 → #1
+- [x] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`, `/chat`), exported from the gateway's FastAPI app (`gateway/scripts/export_openapi.py`), with a test that fails if the app and the file drift apart
+- **Done when:** the dev script prints a sensible repo profile for a real repo. (`agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached.)
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
 - [ ] **Decide:** the difficulty scale

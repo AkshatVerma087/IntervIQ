@@ -1,14 +1,16 @@
 """Vector store (D50, D51): one SQLite file per ingested repo commit.
 
 `chunks` holds each chunk with its vector (searched with sqlite-vec), and
-`chunk_text` is an FTS5 keyword index over the same rows. Every query is
-parameterized (rules.md §4).
+`chunk_text` is an FTS5 keyword index over the same rows. `cache` keeps what was
+worked out for this commit (repo profile, interview plan) so it is never paid for
+twice (D56). Every query is parameterized (rules.md §4).
 """
 
 import json
 import re
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -28,8 +30,18 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding BLOB NOT NULL
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_text
-    USING fts5(path, symbol, text, content='chunks', content_rowid='id');
+    USING fts5(path, symbol, text, content='chunks', content_rowid='id',
+               tokenize='porter unicode61');  -- porter: "rejected" finds "rejects"
+CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
+
+
+@dataclass(frozen=True, slots=True)
+class OutlineRow:
+    path: str
+    language: str | None
+    symbol: str | None
+    first_line: str
 
 
 class VectorStore(Protocol):
@@ -48,6 +60,18 @@ class VectorStore(Protocol):
         ...
 
     def get(self, ids: Sequence[int]) -> dict[int, Chunk]: ...
+
+    def outline(self) -> list[OutlineRow]:
+        """Every chunk's path, language, symbol and first line, in file order."""
+        ...
+
+    def file_text(self, path: str, max_chars: int) -> str:
+        """The start of one file's text, rebuilt from its chunks."""
+        ...
+
+    def get_cached(self, key: str) -> str | None: ...
+
+    def set_cached(self, key: str, value: str) -> None: ...
 
 
 class SqliteStore:
@@ -111,3 +135,28 @@ class SqliteStore:
             (json.dumps(list(ids)),),
         )
         return {id_: Chunk(*rest) for id_, *rest in rows}
+
+    def outline(self) -> list[OutlineRow]:
+        rows = self._db.execute(
+            "SELECT path, language, symbol,"
+            " substr(text, 1, instr(text || char(10), char(10)) - 1)"
+            " FROM chunks ORDER BY path, start_line"
+        )
+        return [OutlineRow(*row) for row in rows]
+
+    def file_text(self, path: str, max_chars: int) -> str:
+        # Chunks of one file can overlap by a few lines; fine for a summary.
+        rows = self._db.execute(
+            "SELECT text FROM chunks WHERE path = ? ORDER BY start_line", (path,)
+        )
+        return "\n".join(text for (text,) in rows)[:max_chars]
+
+    def get_cached(self, key: str) -> str | None:
+        row = self._db.execute("SELECT value FROM cache WHERE key = ?", (key,))
+        return next((value for (value,) in row), None)
+
+    def set_cached(self, key: str, value: str) -> None:
+        with self._db:
+            self._db.execute(
+                "INSERT OR REPLACE INTO cache (key, value) VALUES (?, ?)", (key, value)
+            )

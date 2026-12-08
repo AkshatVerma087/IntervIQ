@@ -1,7 +1,10 @@
-"""Retriever (D51): vector plus keyword search, merged by reciprocal rank fusion."""
+"""Retriever (D51, D57): vector plus keyword search, merged by reciprocal rank fusion,
+then weighted by path so code outranks docs and tests."""
 
 from collections import defaultdict
 from dataclasses import dataclass
+
+from pathspec import GitIgnoreSpec
 
 from .chunker import Chunk
 from .config import RetrieverSettings
@@ -22,6 +25,10 @@ class Retriever:
         self._store = store
         self._embedder = embedder
         self._settings = settings
+        self._weights = [
+            (GitIgnoreSpec.from_lines([w.pattern]), w.weight)
+            for w in settings.path_weights
+        ]
 
     async def search(self, query: str, top_k: int | None = None) -> list[Hit]:
         """The chunks that best answer `query`, best first."""
@@ -31,9 +38,17 @@ class Retriever:
             self._store.vector_search(vector, n),
             self._store.keyword_search(query, n),
         ]
-        top = fuse(rankings, self._settings.rrf_k)[: top_k or self._settings.top_k]
-        chunks = self._store.get([id_ for id_, _ in top])
-        return [Hit(chunks[id_], score) for id_, score in top]
+        fused = fuse(rankings, self._settings.rrf_k)
+        chunks = self._store.get([id_ for id_, _ in fused])
+        hits = [
+            Hit(chunks[id_], score * self._weight(chunks[id_].path))
+            for id_, score in fused
+        ]
+        hits.sort(key=lambda h: h.score, reverse=True)
+        return hits[: top_k or self._settings.top_k]
+
+    def _weight(self, path: str) -> float:
+        return next((w for spec, w in self._weights if spec.match_file(path)), 1.0)
 
 
 def fuse(rankings: list[list[int]], k: int) -> list[tuple[int, float]]:

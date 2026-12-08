@@ -22,6 +22,7 @@ How to add an entry:
 | D27 | 2026-12-04 | One concern per branch and PR. Docs and code go in separate PRs. | Other option: one PR per phase (large, mixed, hard to review). Small PRs are easier to review and to revert. | Akshat |
 | D37 | 2026-12-06 | Queuing evaluator calls made during a daily limit moves from AI Phase 1 to AI Phase 6 (Redis Streams). In Phase 1 the gateway raises a clear "daily limit, retry after &lt;time&gt;" error. | Other option: an in-memory queue in Phase 1 (lost on restart, replaced in Phase 6). Avoids throwaway code. | Akshat (Claude suggested) |
 | D28 | 2026-12-04 | PRs are merged with **squash and merge**. | Other options: rebase and merge, or a merge commit. Akshat asked for the production default, and Claude suggested squash, the common choice for short-lived branches: one clean commit per PR on `main`. | Akshat (Claude suggested) |
+| D53 | 2026-12-08 | Commits and PRs never carry an AI `Co-Authored-By` line (rule in [git-workflow.md](git-workflow.md)). | Restores the rule first made on 2026-12-06 (logged then as a D40 that never reached the new `main`; D40 is now the pathspec decision). Other option: keep it only in Claude's memory (other agents and teammates wouldn't see it). The line made GitHub list `claude` as a contributor; the old commits were rewritten and `main` force-pushed to remove it. | Akshat (Claude suggested) |
 
 ## Structure and architecture
 
@@ -35,6 +36,7 @@ How to add an entry:
 | D9 | 2026-12-01 | Go ↔ Python talk over HTTP (SSE for streaming), specified in `contracts/openapi`. | Replaced `.proto` / gRPC (v1 had "HTTP or gRPC"). | Akshat |
 | D10 | 2026-12-01 | The voice relay lives in Go. | Go already owns the session and the socket. | Akshat |
 | D11 | 2026-12-01 | The hardware profile lives in the Model Gateway, not Go. | It belongs next to the model code. | Akshat |
+| D54 | 2026-12-08 | The agents service reaches the LLM through the gateway's **`POST /chat`** (role, messages, optional JSON schema), called with httpx like `/embed` (D49). The agents side checks JSON replies with pydantic and asks once more on a mismatch. | Other option: import the gateway package in-process (each agents process would get its own token budget, overrunning the shared 8k/min limit, and load its own embedder). One gateway process owns the key, the budget and the fallback. A daily limit comes back as 429 with `Retry-After`. | Akshat (Claude suggested) |
 | D29 | 2026-12-04 | The uv workspace root is `ai/`, not the repo root. `ai/pyproject.toml`, `ai/uv.lock`, `ai/.python-version` (Python 3.12, to match `ANSHIKA`) and `ai/.venv` all live there, and the members are `gateway` and `agents`. | Other option: the repo root, as first planned in project.md. Python is only used in `ai/`, so the root stays free of Python files. Side effect: `packages/contracts-py` must move under `ai/`, because uv workspace members must be inside the root (still open). | Akshat |
 
 ## Tooling
@@ -62,6 +64,15 @@ How to add an entry:
 | D49 | 2026-12-07 | The agents service calls the embedder over **HTTP**: the gateway gets `POST /embed`, and agents calls it with httpx. | Other option: import the gateway package in-process (every agents process would load its own model and PyTorch). Keeps the gateway a separate service, with the model loaded once. | Akshat (Claude suggested) |
 | D50 | 2026-12-07 | Vector store: **SQLite + sqlite-vec**, one local `.db` file per ingested repo commit, written by the agents service. | Other options: pgvector (Python would write to Postgres, against D6), LanceDB (pyarrow, ~100 MB) or Qdrant (another server). One small dependency; SQLite's built-in FTS5 gives keyword search too. Brute-force search is fast enough at our size (≤5000 files). | Akshat (Claude suggested) |
 | D51 | 2026-12-07 | The retriever uses **hybrid search**: vector (sqlite-vec) plus keyword (FTS5 BM25), merged with reciprocal rank fusion. | Other option: vector only (exact names like `UserService` are often missed). | Akshat (Claude suggested) |
+| D52 | 2026-12-08 | RAG limits kept as set in Phase 2: `/embed` max 256 texts and 20,000 chars per text; embed batch 64, timeout 120 s; retriever top_k 8, candidates 30, rrf_k 60. | Other option: top_k 5 (fewer tokens in Phase 4 prompts, more risk of missing the right code). They worked in the Phase 2 check; rrf_k 60 is the standard RRF value. | Akshat (Claude suggested) |
+| D57 | 2026-12-08 | Ranking fix: **path weights** in `rag.yaml` multiply the fused score (tests, evals 0.6; docs 0.5; first matching gitignore pattern wins), and the FTS5 index uses the **porter** stemmer. Measured with `agents/evals/retrieval.yaml` (10 cases on this repo). | Other options: a cross-encoder reranker (second model, slower) or separate code and docs searches (doesn't fix tests). Result: MRR 0.66 → 0.80, hit@1 6/10 → 8/10; "how are symlinks rejected" went from #7 to #1. Stemming was the bigger win ("rejected" now finds "rejects"). Index files made before this need a re-ingest. | Akshat (Claude suggested) |
+
+## Agents
+
+| ID | Date | Decision | Options / reason | By |
+|----|------|----------|------------------|----|
+| D55 | 2026-12-08 | Analyzer: map-reduce over **folders**, sending each a **digest** (file paths and each symbol's first line, never whole files), then one reduce call. A folder holding over half the files is opened into its subfolders; at most 8 modules, the smallest merged. New `analyzer` role in `models.yaml` (gpt-oss-120b, 2048 tokens, medium). Paths in its output are kept only if they exist in the repo. | Other options: folders with full code (~40-80k tokens per repo) or one call with no map-reduce (shallow on big repos). Measured on this repo: 6 modules, 11.8k-15.8k tokens. | Akshat (Claude suggested) |
+| D56 | 2026-12-08 | The repo profile (and, from Phase 4, the interview plan) is cached in a `cache` table **inside the per-commit SQLite index** (D50), at `<AGENTS_INDEX_DIR>/<sha256(url)[:16]>/<sha>.db`. An `ingested` marker is written last, so a file left by a failed ingest is rebuilt. | Other options: JSON files next to the index, or Redis (Phase 6, no caching until then). No new storage; the file is already one per repo commit. Re-running a commit makes no embed or Groq calls. | Akshat (Claude suggested) |
 
 ## Data
 

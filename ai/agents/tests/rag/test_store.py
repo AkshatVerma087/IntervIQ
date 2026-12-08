@@ -49,6 +49,37 @@ def test_data_survives_reopen(filled, tmp_path):
     reopened.close()
 
 
+def test_outline_gives_first_lines_in_file_order(store):
+    store.add(
+        [
+            Chunk("b.py", 9, 9, "def late(): ...", "python", "late"),
+            Chunk("b.py", 1, 3, "def early():\n    pass", "python", "early"),
+            Chunk("a.md", 1, 1, "# Title", None, None),
+        ],
+        VECTORS,
+    )
+    assert [(r.path, r.symbol, r.first_line) for r in store.outline()] == [
+        ("a.md", None, "# Title"),
+        ("b.py", "early", "def early():"),
+        ("b.py", "late", "def late(): ..."),
+    ]
+
+
+def test_file_text_joins_chunks_and_cuts(filled):
+    assert filled.file_text("README.md", 7) == "IntervI"
+    assert filled.file_text("missing.md", 100) == ""
+
+
+def test_cache_round_trip(store, tmp_path):
+    assert store.get_cached("profile") is None
+    store.set_cached("profile", "{}")
+    store.set_cached("profile", '{"a": 1}')
+    store.close()
+    reopened = SqliteStore(tmp_path / "chunks.db")
+    assert reopened.get_cached("profile") == '{"a": 1}'
+    reopened.close()
+
+
 def test_add_requires_one_vector_per_chunk(store):
     with pytest.raises(ValueError):
         store.add(CHUNKS, VECTORS[:2])
