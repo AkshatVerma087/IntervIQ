@@ -19,6 +19,13 @@ llm:
     api_key_env: GROQ_API_KEY
     max_completion_tokens: 512 # D39: replies used ~40
     reasoning_effort: low
+  analyzer: # D55: map-reduce over module digests, once per repo commit
+    provider: groq
+    model: openai/gpt-oss-120b
+    fallback_model: openai/gpt-oss-20b
+    api_key_env: GROQ_API_KEY
+    max_completion_tokens: 2048
+    reasoning_effort: medium
   planner:
     provider: groq
     model: openai/gpt-oss-120b

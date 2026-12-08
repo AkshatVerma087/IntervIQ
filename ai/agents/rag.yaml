@@ -39,7 +39,31 @@ embed:
   batch_size: 64
   timeout_s: 120
 
-retriever:
+retriever: # D52
   top_k: 8
   candidates: 30
   rrf_k: 60
+  # D57: multipliers on the fused score, so code outranks docs and tests.
+  # gitignore syntax; the first matching pattern wins. Measured with
+  # agents/scripts/eval_retrieval.py against agents/evals/retrieval.yaml.
+  path_weights:
+    - { pattern: "tests/", weight: 0.6 }
+    - { pattern: "test/", weight: 0.6 }
+    - { pattern: "__tests__/", weight: 0.6 }
+    - { pattern: "evals/", weight: 0.6 }
+    - { pattern: "test_*.py", weight: 0.6 }
+    - { pattern: "*_test.py", weight: 0.6 }
+    - { pattern: "*_test.go", weight: 0.6 }
+    - { pattern: "*.test.*", weight: 0.6 }
+    - { pattern: "*.spec.*", weight: 0.6 }
+    - { pattern: "*Test.java", weight: 0.6 }
+    - { pattern: "docs/", weight: 0.5 }
+    - { pattern: "*.md", weight: 0.5 }
+    - { pattern: "*.rst", weight: 0.5 }
+    - { pattern: "*.txt", weight: 0.5 }
+
+analyzer: # D55
+  max_modules: 8
+  max_digest_chars: 6000 # about 1.5k tokens per module
+  readme_chars: 2000
+  chat_timeout_s: 300
