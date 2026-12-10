@@ -29,8 +29,8 @@ Every coding agent working in this repo must follow these rules. If a task would
 
 ## 4. Data and storage
 - SQL must use parameterized queries only. Never build SQL with string concatenation or formatting.
-- Only the Go backend writes to Postgres. The AI service reads the workspace and talks to Go over the API and events.
-- Every schema change is a migration in `backend/migrations/`. Never edit the database by hand.
+- Only the Go backend writes to the Postgres **app database**. The AI service reads the workspace and talks to Go over the API and events. The one exception is the separate **vector database** (D58): only the agents service writes there, and Go never does.
+- Every schema change is a migration: in `backend/migrations/` for the app database, in `ai/agents/migrations/` for the vector database (D66). Never edit a database by hand.
 - Run shell or git commands with argument lists, never a shell string with user input inside it.
 - Don't log full repo contents, full prompts with user data, or audio. Log IDs and sizes instead.
 

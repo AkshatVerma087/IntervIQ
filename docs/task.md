@@ -55,10 +55,10 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
 - [x] **Decide:** which languages are supported first: Python, JS, TS, Go, Java, one grammar package each; other files get line-window chunks (D45–D47)
 - [x] Write the embed pipeline (sends chunks in batches to the gateway's `embed()`)
-- [x] **Decide:** vector store: SQLite + sqlite-vec, one file per repo commit (D50); embeds go over HTTP `POST /embed` (D49)
+- [x] **Decide:** vector store: SQLite + sqlite-vec, one file per repo commit (D50, superseded by D58: pgvector); embeds go over HTTP `POST /embed` (D49)
 - [x] Write the vector store interface and its first implementation
 - [x] Write the retriever
-- [x] **Decide:** hybrid search: vector + FTS5 keyword, merged with reciprocal rank fusion (D51)
+- [x] **Decide:** hybrid search: vector + FTS5 keyword, merged with reciprocal rank fusion (D51; FTS5 replaced by Postgres full-text, D59)
 - [x] Add a dev script that ingests a local repo folder and runs a test query (`agents/scripts/ingest_local.py`)
 - **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
 
@@ -70,6 +70,11 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Write the ingest graph (`graph.py`, part 1)
 - [ ] Cache the repo profile and the planner output by repo URL + commit SHA, so re-interviewing the same commit makes no Analyzer or Planner calls
 - [ ] Add progress callbacks for the event publisher (only logged for now)
+- [x] **Decide:** pgvector details (D58): psycopg 3, async (D64); one `chunks` table per repo commit with exact search (D65); SQL migrations in `ai/agents/migrations/` (D66); URL in `VECTOR_DATABASE_URL`
+- [x] Add Postgres with the pgvector extension to `infra/compose.yaml`, with a separate vector database and a role that can only write there
+- [x] Write `PgVectorStore` behind the existing `VectorStore` interface: vector search with pgvector cosine distance, keyword search with `tsvector` + `ts_rank` (D59); parameterized queries only
+- [x] Switch `ingest_local.py` and the RAG tests to `PgVectorStore` (tests against a real Postgres), then remove `SqliteStore` and the `sqlite-vec` dependency
+- [ ] Mark a commit's ingest as complete (or write it in one transaction), so a half-finished ingest is never searched as if it were whole. The dev script now deletes and re-ingests the commit every run
 - [ ] **Decide:** the RAG limits set in Phase 2 (log as D52): `/embed` max 256 texts and 20,000 chars per text; embed batch 64 and timeout 120 s; retriever top_k 8, candidates 30, rrf_k 60
 - [ ] Tune retrieval ranking: code should outrank long doc chunks (`teaching/`, `docs/`), and the function that does the work should beat its tests (Phase 2 check: `_is_indexable` was only #8 for "how are symlinks rejected"). Add a small set of query → expected file:line cases to measure it
 - [ ] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`), exported from the gateway's FastAPI app, with a test that fails if the app and the file drift apart
@@ -114,8 +119,9 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Add the hardware profile (detects GPU and VRAM) and presets in `hardware-profiles/`. With no local LLM (D17) this may not be needed: check with Akshat before Phase 8
 - [ ] Add the GPU scheduler (priority queue where a live interview turn beats ingest; loads and unloads models). Same check as above (D17)
 - [ ] Add evals (`evals/`) to measure question quality and grading consistency
-- [ ] **Decide:** observability tools (logs, metrics, LLM traces)
-- [ ] Add structured logs and LLM tracing
+- [x] Add structured logs, request IDs and global error handling to the Python services (`ai/common`, D60–D63)
+- [ ] **Decide:** observability tools for metrics and LLM traces (logs are done: D60)
+- [ ] Add LLM tracing
 - **Done when:** an ingest running during an interview doesn't slow down interview turns, and the evals run in one command.
 
 ---
