@@ -62,7 +62,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Add a dev script that ingests a local repo folder and runs a test query (`agents/scripts/ingest_local.py`)
 - **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
 
-### AI Phase 3: ingest graph and Analyzer agent
+### AI Phase 3: ingest graph and Analyzer agent ✅ (2026-12-10)
 - [x] Define the shared LangGraph state (repo, profile, plan, transcript, evaluations) (`agents/state.py`)
 - [x] Write the Ingest agent node (wraps the RAG pipeline)
 - [x] **Decide:** how agents reach the LLM: the gateway's `POST /chat` (D54)
@@ -83,7 +83,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Port `graph.py`, the Analyzer and both dev scripts to `PgVectorStore`, with `repo_id` from `InterviewState` (D71)
 - [x] Switch the `search` tsvector to the `english` config and re-run `agents/scripts/eval_retrieval.py` (D70): MRR 0.75 (`simple`: 0.57); kept, and the 0.80 target moves to AI Phase 9 (D72, D73)
 - [x] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`, `/chat`), exported from the gateway's FastAPI app (`gateway/scripts/export_openapi.py`), with a test that fails if the app and the file drift apart
-- **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. Check it again on pgvector.)
+- **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. On pgvector, 10 Dec 2026: 481 chunks, profile in 78 s, second run 4 s and fully cached.)
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
 - [ ] **Decide:** the difficulty scale
