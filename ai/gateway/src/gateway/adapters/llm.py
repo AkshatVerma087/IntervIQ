@@ -121,7 +121,8 @@ class GroqAdapter:
                 wait = _retry_after(e.response) or self._settings.daily_limit_cooldown_s
                 self._blocked_until[key] = time.time() + wait
                 log.warning(
-                    "role %s: daily limit on %s, blocked for %.0fs", name, model, wait
+                    "daily limit hit, model blocked",
+                    extra={"role": name, "model": model, "blocked_s": round(wait)},
                 )
                 continue
             except groq.APIError as e:
