@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from agents.rag.chunker import chunk_file, chunk_source
+from agents.rag.chunking.chunker import chunk_file, chunk_source
 from agents.rag.config import ChunkerLimits, load_rag_config
 
 LIMITS = ChunkerLimits(max_lines=10, overlap_lines=2)

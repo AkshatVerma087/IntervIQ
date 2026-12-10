@@ -3,10 +3,10 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .chunker import Chunk
-from .config import RetrieverSettings
-from .embed import EmbedClient
-from .store import VectorStore
+from ..chunking.chunker import Chunk
+from ..config import RetrieverSettings
+from ..embedding.client import EmbedClient
+from ..storage.store import VectorStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,11 +28,11 @@ class Retriever:
         [vector] = await self._embedder.embed([query])
         n = self._settings.candidates
         rankings = [
-            self._store.vector_search(vector, n),
-            self._store.keyword_search(query, n),
+            await self._store.vector_search(vector, n),
+            await self._store.keyword_search(query, n),
         ]
         top = fuse(rankings, self._settings.rrf_k)[: top_k or self._settings.top_k]
-        chunks = self._store.get([id_ for id_, _ in top])
+        chunks = await self._store.get([id_ for id_, _ in top])
         return [Hit(chunks[id_], score) for id_, score in top]
 
 
