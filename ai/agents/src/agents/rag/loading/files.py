@@ -11,13 +11,10 @@ from pathlib import Path
 
 from pathspec import GitIgnoreSpec
 
-from .config import FileLimits
+from ..config import FileLimits
+from ..errors import RepoTooLargeError
 
 _SNIFF_BYTES = 8192  # git checks the first 8 KB for a zero byte
-
-
-class RepoTooLargeError(Exception):
-    """The repo has more files to index than max_files."""
 
 
 def list_source_files(root: Path, limits: FileLimits) -> list[Path]:

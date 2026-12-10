@@ -6,9 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 RAG_FILE_ENV = "AGENTS_RAG_FILE"
 GATEWAY_URL_ENV = "GATEWAY_URL"
-INDEX_DIR_ENV = "AGENTS_INDEX_DIR"
+VECTOR_DB_URL_ENV = "VECTOR_DATABASE_URL"
 _DEFAULT_RAG_FILE = Path(__file__).resolve().parents[3] / "rag.yaml"
-_DEFAULT_INDEX_DIR = Path(__file__).resolve().parents[5] / "data" / "index"
 
 
 class _Config(BaseModel):
@@ -71,12 +70,16 @@ def load_rag_config(path: Path | None = None) -> RagConfig:
 
 def gateway_url() -> str:
     """The Model Gateway's base URL, from $GATEWAY_URL."""
-    url = os.environ.get(GATEWAY_URL_ENV)
-    if not url:
-        raise RuntimeError(f"{GATEWAY_URL_ENV} is not set (see .env.example)")
-    return url
+    return _required_env(GATEWAY_URL_ENV)
 
 
-def index_dir() -> Path:
-    """Where the per-commit index files live: $AGENTS_INDEX_DIR or <repo>/data/index."""
-    return Path(os.environ.get(INDEX_DIR_ENV, _DEFAULT_INDEX_DIR))
+def vector_database_url() -> str:
+    """The vector database's URL (D58). It holds a password: never log it."""
+    return _required_env(VECTOR_DB_URL_ENV)
+
+
+def _required_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"{name} is not set (see .env.example)")
+    return value

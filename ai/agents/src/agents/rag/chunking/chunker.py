@@ -17,7 +17,7 @@ import tree_sitter_python
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
 
-from .config import ChunkerLimits
+from ..config import ChunkerLimits
 
 _GRAMMARS = {
     "python": tree_sitter_python.language,

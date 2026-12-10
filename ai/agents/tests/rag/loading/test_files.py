@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from agents.rag.config import FileLimits, load_rag_config
-from agents.rag.files import RepoTooLargeError, list_source_files
+from agents.rag.errors import RepoTooLargeError
+from agents.rag.loading.files import list_source_files
 
 LIMITS = FileLimits(
     max_file_bytes=1000, max_files=10, skip_dirs=frozenset({"node_modules"})

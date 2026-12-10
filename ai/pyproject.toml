@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["gateway", "agents"]
+members = ["common", "gateway", "agents"]
 
 [dependency-groups]
 dev = [
@@ -11,7 +11,7 @@ dev = [
 target-version = "py312"
 line-length = 88
 # Where first-party packages live, so imports of gateway/agents sort as local.
-src = ["gateway/src", "agents/src"]
+src = ["common/src", "gateway/src", "agents/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]
@@ -21,6 +21,6 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 "**/tests/**" = ["S101"]
 
 [tool.pytest]
-testpaths = ["gateway/tests", "agents/tests"]
+testpaths = ["common/tests", "gateway/tests", "agents/tests"]
 addopts = ["--import-mode=importlib"]
 strict = true

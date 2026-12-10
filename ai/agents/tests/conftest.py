@@ -1,16 +1,22 @@
+import asyncio
+import os
 import re
+import uuid
 import zlib
 
 import pytest
 
 from agents.ingest.profile import ModuleNotes, ProfileDraft
 from agents.platform.llm import Reply
-from agents.rag.store import SqliteStore
+from agents.rag.config import VECTOR_DB_URL_ENV
+from agents.rag.storage import db
+from agents.rag.storage.store import PgVectorStore
 
 
 @pytest.fixture
 def anyio_backend():
-    return "asyncio"
+    # psycopg's async mode needs a selector loop (Windows defaults to Proactor).
+    return "asyncio", {"loop_factory": asyncio.SelectorEventLoop}
 
 
 class FakeEmbedder:
@@ -38,10 +44,33 @@ def embedder():
 
 
 @pytest.fixture
-def store(tmp_path):
-    store = SqliteStore(tmp_path / "chunks.db")
-    yield store
-    store.close()
+def database_url():
+    url = os.environ.get(VECTOR_DB_URL_ENV)
+    if not url:
+        pytest.skip(f"{VECTOR_DB_URL_ENV} not set: start infra/compose.yaml")
+    return url
+
+
+@pytest.fixture
+async def conn(database_url):
+    conn = await db.connect(database_url)
+    await db.migrate(conn)
+    yield conn
+    await conn.close()
+
+
+@pytest.fixture
+async def repo_id(conn):
+    """A fresh repo id, whose chunks and cache rows are deleted after the test."""
+    repo_id = uuid.uuid4()
+    yield repo_id
+    await conn.execute("DELETE FROM chunks WHERE repo_id = %s", (repo_id,))
+    await conn.execute("DELETE FROM cache WHERE repo_id = %s", (repo_id,))
+
+
+@pytest.fixture
+def store(conn, repo_id):
+    return PgVectorStore(conn, repo_id, "test-commit")
 
 
 class FakeLLM:

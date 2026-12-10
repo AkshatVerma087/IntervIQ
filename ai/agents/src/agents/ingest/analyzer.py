@@ -14,7 +14,7 @@ from itertools import groupby
 from ..platform.llm import ChatClient, Message, Reply
 from ..platform.progress import Progress
 from ..rag.config import AnalyzerSettings
-from ..rag.store import OutlineRow, VectorStore
+from ..rag.storage.store import OutlineRow, VectorStore
 from .profile import KeyFile, Module, ModuleNotes, ProfileDraft, RepoProfile
 
 log = logging.getLogger(__name__)
@@ -37,9 +37,8 @@ async def analyze_repo(
     progress: Progress,
 ) -> tuple[RepoProfile, int]:
     """The repo profile, and the Groq tokens it took."""
-    files = {
-        path: list(rows) for path, rows in groupby(store.outline(), lambda r: r.path)
-    }
+    outline = await store.outline()
+    files = {path: list(rows) for path, rows in groupby(outline, lambda r: r.path)}
     modules = split_modules(list(files), settings.max_modules)
     replies: list[Reply] = []
     notes: dict[str, ModuleNotes] = {}
@@ -56,7 +55,7 @@ async def analyze_repo(
     readme = next(
         (p for p in files if "/" not in p and p.lower().startswith("readme")), None
     )
-    readme_text = store.file_text(readme, settings.readme_chars) if readme else ""
+    readme_text = await store.file_text(readme, settings.readme_chars) if readme else ""
     languages = dict(
         Counter(rows[0].language or "other" for rows in files.values()).most_common()
     )

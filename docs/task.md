@@ -55,14 +55,14 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Write the chunker (tree-sitter, symbol-level chunks with file path and line metadata)
 - [x] **Decide:** which languages are supported first: Python, JS, TS, Go, Java, one grammar package each; other files get line-window chunks (D45–D47)
 - [x] Write the embed pipeline (sends chunks in batches to the gateway's `embed()`)
-- [x] **Decide:** vector store: SQLite + sqlite-vec, one file per repo commit (D50); embeds go over HTTP `POST /embed` (D49)
+- [x] **Decide:** vector store: SQLite + sqlite-vec, one file per repo commit (D50, superseded by D58: pgvector); embeds go over HTTP `POST /embed` (D49)
 - [x] Write the vector store interface and its first implementation
 - [x] Write the retriever
-- [x] **Decide:** hybrid search: vector + FTS5 keyword, merged with reciprocal rank fusion (D51)
+- [x] **Decide:** hybrid search: vector + FTS5 keyword, merged with reciprocal rank fusion (D51; FTS5 replaced by Postgres full-text, D59)
 - [x] Add a dev script that ingests a local repo folder and runs a test query (`agents/scripts/ingest_local.py`)
 - **Done when:** a real repo is ingested and a query returns the right code chunks with file and line numbers.
 
-### AI Phase 3: ingest graph and Analyzer agent ✅ (2026-12-08)
+### AI Phase 3: ingest graph and Analyzer agent
 - [x] Define the shared LangGraph state (repo, profile, plan, transcript, evaluations) (`agents/state.py`)
 - [x] Write the Ingest agent node (wraps the RAG pipeline)
 - [x] **Decide:** how agents reach the LLM: the gateway's `POST /chat` (D54)
@@ -70,13 +70,20 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Write the Analyzer agent: a map-reduce over modules that produces architecture, patterns, risks and key files (`agents/ingest/analyzer.py`)
 - [x] Make the output match the `repo_profiles` columns (summary, languages, architecture, modules, patterns, risks, key_files)
 - [x] Write the ingest graph (`graph.py`, part 1)
-- [x] **Decide:** where the cache lives: inside the per-commit SQLite index (D56)
+- [x] **Decide:** where the cache lives: inside the per-commit SQLite index (D56; moved to the vector database by D69)
 - [x] Cache the repo profile by repo URL + commit SHA, so re-interviewing the same commit makes no ingest or Analyzer calls. The planner output uses the same cache (`plan` key) once the Planner exists in AI Phase 4
 - [x] Add progress callbacks for the event publisher (only logged for now)
 - [x] **Decide:** the RAG limits set in Phase 2: kept (D52)
 - [x] Tune retrieval ranking: path weights plus FTS5 stemming (D57). Cases in `agents/evals/retrieval.yaml`, measured with `agents/scripts/eval_retrieval.py`: MRR 0.66 → 0.80, "how are symlinks rejected" #7 → #1
+- [x] **Decide:** pgvector details (D58): psycopg 3, async (D64); one `chunks` table per repo commit with exact search (D65); SQL migrations in `ai/agents/migrations/` (D66); URL in `VECTOR_DATABASE_URL`
+- [x] Add Postgres with the pgvector extension to `infra/compose.yaml`, with a separate vector database and a role that can only write there
+- [x] Write `PgVectorStore` behind the existing `VectorStore` interface: vector search with pgvector cosine distance, keyword search with `tsvector` + `ts_rank` (D59); parameterized queries only
+- [x] Switch `ingest_local.py` and the RAG tests to `PgVectorStore` (tests against a real Postgres), then remove `SqliteStore` and the `sqlite-vec` dependency
+- [x] Port the cache and the ingest-complete marker to a `cache` table in the vector database (D69; `migrations/0002_cache_and_stemming.sql`)
+- [x] Port `graph.py`, the Analyzer and both dev scripts to `PgVectorStore`, with `repo_id` from `InterviewState` (D71)
+- [x] Switch the `search` tsvector to the `english` config and re-run `agents/scripts/eval_retrieval.py` (D70): MRR 0.75 (`simple`: 0.57); kept, and the 0.80 target moves to AI Phase 9 (D72, D73)
 - [x] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`, `/chat`), exported from the gateway's FastAPI app (`gateway/scripts/export_openapi.py`), with a test that fails if the app and the file drift apart
-- **Done when:** the dev script prints a sensible repo profile for a real repo. (`agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached.)
+- **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. Check it again on pgvector.)
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
 - [ ] **Decide:** the difficulty scale
@@ -117,9 +124,19 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [ ] Add the hardware profile (detects GPU and VRAM) and presets in `hardware-profiles/`. With no local LLM (D17) this may not be needed: check with Akshat before Phase 8
 - [ ] Add the GPU scheduler (priority queue where a live interview turn beats ingest; loads and unloads models). Same check as above (D17)
 - [ ] Add evals (`evals/`) to measure question quality and grading consistency
-- [ ] **Decide:** observability tools (logs, metrics, LLM traces)
-- [ ] Add structured logs and LLM tracing
+- [x] Add structured logs, request IDs and global error handling to the Python services (`ai/common`, D60–D63)
+- [ ] **Decide:** observability tools for metrics and LLM traces (logs are done: D60)
+- [ ] Add LLM tracing
 - **Done when:** an ingest running during an interview doesn't slow down interview turns, and the evals run in one command.
+
+### AI Phase 9: improve AI performance (after Phase 8)
+Retrieval on pgvector scores MRR 0.75 on `agents/evals/retrieval.yaml` (D72, D73): two cases find the right file but rank its header chunk above the function, and "how is the retry-after header read" comes 2nd. Measure every change with `agents/scripts/eval_retrieval.py` on a tree without `teaching/`.
+- [ ] **Decide:** add a reranker (cross-encoder such as `bge-reranker-base`, ~280 MB) in the gateway behind a `POST /rerank` endpoint, run on the top fused candidates. Test it in a scratch script first. Upstream rejected it in D57 as a second model and slower (~1-3 s per search on CPU)
+- [ ] **Decide:** real BM25 for the keyword half (Postgres extension such as ParadeDB `pg_search`, so a different Postgres image) instead of `ts_rank`. Length-normalized `ts_rank` (normalization 1) only reached MRR 0.75
+- [ ] **Decide:** a stronger embedding model (such as `bge-base`): better vectors, ~3× slower on CPU, every repo re-ingested
+- [ ] Rank a file's header chunk (docstring and imports, no symbol) below its functions, or embed it differently, and measure
+- [ ] Note: another vector database (Qdrant, FAISS) does not help ranking: pgvector search is already exact, and FAISS has no keyword search or commit filter. Qdrant's built-in BM25 equals the `pg_search` option above
+- **Done when:** MRR on the retrieval eval is at or above 0.80, with search latency still acceptable for live interview turns.
 
 ---
 

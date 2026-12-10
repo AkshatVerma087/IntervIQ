@@ -6,10 +6,10 @@ from dataclasses import dataclass
 
 from pathspec import GitIgnoreSpec
 
-from .chunker import Chunk
-from .config import RetrieverSettings
-from .embed import EmbedClient
-from .store import VectorStore
+from ..chunking.chunker import Chunk
+from ..config import RetrieverSettings
+from ..embedding.client import EmbedClient
+from ..storage.store import VectorStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,11 +35,11 @@ class Retriever:
         [vector] = await self._embedder.embed([query])
         n = self._settings.candidates
         rankings = [
-            self._store.vector_search(vector, n),
-            self._store.keyword_search(query, n),
+            await self._store.vector_search(vector, n),
+            await self._store.keyword_search(query, n),
         ]
         fused = fuse(rankings, self._settings.rrf_k)
-        chunks = self._store.get([id_ for id_, _ in fused])
+        chunks = await self._store.get([id_ for id_, _ in fused])
         hits = [
             Hit(chunks[id_], score * self._weight(chunks[id_].path))
             for id_, score in fused

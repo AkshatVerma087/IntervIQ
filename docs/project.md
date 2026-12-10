@@ -26,8 +26,8 @@ Inspiration: [AienTech/dossier](https://github.com/AienTech/dossier) (AGPL, so b
 | 5 | **Model Gateway** (Python) | One interface: `chat()`, `stream()`, `embed()`, `transcribe()`, `speak()`, `health()`. A model registry (`models.yaml`) maps each role (interviewer, evaluator, planner, embedder, stt, tts) to a provider, model and params. A GPU scheduler and hardware profile detect GPU and VRAM, pick model sizes, load and unload models, and give a live interview turn priority over ingest. Adapters for LLM, embedding, STT, TTS and remote (optional) |
 | 6 | **Model runtimes** (*all open*) | LLM: Ollama, llama.cpp or vLLM. Embedding model: code-aware or general. STT: faster-whisper, whisper.cpp or Vosk. TTS: Piper, Kokoro or XTTS. Remote endpoint: optional, supplied by the user |
 
-Storage (local disk): **Postgres** (only Go writes to it), the **repo workspace** (cloned repos), and a **vector store**: one SQLite + sqlite-vec file per ingested repo commit, written by the agents service (D50).
-Observability for every service (structured logs, metrics, LLM traces): tools *open*.
+Storage (local disk): **Postgres** with two databases on one server: the **app database** (only Go writes to it, D6) and the **vector database** (pgvector, only the agents service writes to it, D58), plus the **repo workspace** (cloned repos).
+Observability for every service: structured logs with request IDs are decided for Python (D60, D62); metrics and LLM traces are *open*.
 
 ### What changed from v1 to v2
 - Browser: **Next.js** (v1 was "Next.js or React, open").
@@ -69,11 +69,12 @@ IntervIQ/
   frontend/       Next.js (was apps/web): src/app (pages), src/features (interview, voice, report), src/components/ui, src/lib (api client generated from contracts, ws.ts)
   backend/        Go (was apps/api): cmd/server/main.go; internal/{repo, interview, report, voice, ws, clients, platform}; migrations/; gen/
   ai/             uv workspace root (D29): pyproject.toml (also holds the shared dev group, ruff and pytest config: D30, D31), uv.lock, .python-version (3.12), .venv (gitignored)
-    agents/       Python LangGraph service (was apps/agents): src/agents/{ingest, interview, rag, platform}; tests/; evals/
+    common/       shared Python code, no dependencies (D63): src/common/{logs.py (logging, request id, error shape), asgi.py (request middleware)}
+    agents/       Python LangGraph service (was apps/agents): src/agents/{ingest, interview, rag, platform}, where rag/ has one folder per stage (D67): {loading, chunking, embedding, storage, ingestion, retrieval}/ plus config.py and errors.py; migrations/ (vector database, D66); tests/; evals/
     gateway/      Python Model Gateway (was apps/gateway): src/gateway/{server.py, registry, scheduler, hardware, adapters/{llm,embed,stt,tts,remote}}; models.yaml; hardware-profiles/
   contracts/      openapi/ (public.yaml, agents.yaml, gateway.yaml), jobs/ (Redis Streams schemas), events/ (pub/sub schemas)
   packages/contracts-py/   generated Python types (uv workspace member). It must move under ai/ (D29); where exactly is still open
-  infra/          compose.yaml, compose.gpu.yaml, runtimes/
+  infra/          compose.yaml (Postgres + pgvector today), postgres/init/ (creates the vectors database and role), compose.gpu.yaml, runtimes/
   docs/           hld/, adr/
   data/           gitignored: workspace/, vectors/, db/
   scripts/
@@ -113,8 +114,9 @@ The full log is in [decision.md](decision.md). In short: **no local LLM**, so ev
 On 5 Dec 2026: Groq gets its own adapter on the official `groq` SDK (D32), and the Python dev tools are ruff and pytest, shared at the `ai/` root (D30, D31).
 On 6 Dec 2026: the gateway's HTTP server is FastAPI + uvicorn (D34). The token budget counts tokens with tiktoken and corrects itself from Groq's rate-limit headers (D35). The daily-limit fallback model is `openai/gpt-oss-20b` (D36). Queuing evaluator calls during a daily limit moves to AI Phase 6 (D37). Every role uses `gpt-oss-120b`. After the benchmark, the interviewer is capped at 512 completion tokens and the report uses low reasoning (D39).
 On 7 Dec 2026: the RAG file filter. It reads the root `.gitignore` with pathspec (D40). Its limits live in `ai/agents/rag.yaml`, validated by pydantic (D41). It skips binaries (a zero byte in the first 8 KB), symlinks and anything outside the repo (D42), and files over 1 MB (D44). A repo with more than 5000 indexable files fails with a clear error (D43). The chunker parses Python, JS, TS, Go and Java with tree-sitter, one grammar package per language (D45, D46), and cuts every other file into overlapping line windows (D47) of at most 50 lines with 5 lines of overlap (D48). Agents reach the embedder over HTTP, `POST /embed` on the gateway (D49). Vectors go in one SQLite + sqlite-vec file per repo commit (D50), and the retriever merges vector and FTS5 keyword results (D51).
-
-On 8 Dec 2026: the RAG limits stay as set (D52). Agents reach the LLM through the gateway's `POST /chat` (D54). The Analyzer is a map-reduce over folders that sends each a digest of file paths and symbol first lines, then merges the notes into the repo profile, under a new `analyzer` role (D55). The profile is cached in the per-commit index file, so a commit is never analyzed twice (D56). Ranking weights tests, evals and docs down and stems keyword search (D57). Commits never carry AI co-author lines (D53).
+On 8 Dec 2026: the vector store moves from SQLite + sqlite-vec (D50) to **Postgres + pgvector** in a separate vector database owned by the agents service (D58). Keyword search moves from FTS5 to Postgres full-text search; hybrid search with RRF stays (D59). The Python services get one logging setup (stdlib, JSON or text by env, D60), one JSON error shape from global handlers (D61) and request IDs carried across agents and gateway (D62), all in a new shared package `ai/common` (D63). The pgvector store uses psycopg 3, async (D64), one `chunks` table scoped by repo and commit with exact search (D65), and numbered SQL migrations in `ai/agents/migrations/` (D66). `infra/compose.yaml` runs Postgres with pgvector.
+Also on 8 Dec 2026: the RAG limits stay as set (D52). Agents reach the LLM through the gateway's `POST /chat` (D54). The Analyzer is a map-reduce over folders that sends each a digest of file paths and symbol first lines, then merges the notes into the repo profile, under a new `analyzer` role (D55). The profile is cached per repo commit, so a commit is never analyzed twice (D56; in the vector database since D69). Ranking weights tests, evals and docs down and stems keyword search (D57; the `english` tsvector config since D70). Commits never carry AI co-author lines (D53).
+On 10 Dec 2026: the RAG code is split into one folder per pipeline stage (D67). The pgvector work is merged with upstream's Phase 3 (D68). The profile cache and the ingest-complete marker move to a `cache` table in the vector database (D69), keyword search stems with the `english` config (D70), and the ingest graph gets `repo_id` from its caller (D71). Retrieval on Postgres scores MRR 0.75 against SQLite's 0.80; the merge goes ahead and the 0.80 target moves to AI Phase 9 (D72, D73).
 The LLM part of the model-runtimes layer above is no longer used. The GPU scheduler and the hardware profile may not be needed: check before AI Phase 8.
 
 ## Still open
@@ -123,5 +125,5 @@ The LLM part of the model-runtimes layer above is no longer used. The GPU schedu
 - LangGraph checkpoint store (Redis or SQL)
 - Difficulty scale
 - STT and TTS engines (local or Groq)
-- Observability tooling
+- Observability tooling for metrics and LLM traces (logging is decided: D60)
 - The other open decisions from the claude.ai design doc (22 + 5 in total). Copy that list here to track them.
