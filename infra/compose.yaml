@@ -1,0 +1,23 @@
+# Local services. Run from the repo root:
+#   docker compose -f infra/compose.yaml --env-file .env up -d
+services:
+  postgres:
+    # pgvector's official image: Postgres 17 with the vector extension (D58).
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-interviq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-interviq}
+      AGENTS_DB_PASSWORD: ${AGENTS_DB_PASSWORD:?set AGENTS_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
