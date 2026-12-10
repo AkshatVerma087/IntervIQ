@@ -36,10 +36,23 @@ class EmbedSettings(_Config):
     timeout_s: float = Field(gt=0)
 
 
+class PathWeight(_Config):
+    pattern: str  # gitignore syntax
+    weight: float = Field(gt=0)
+
+
 class RetrieverSettings(_Config):
     top_k: int = Field(gt=0)
     candidates: int = Field(gt=0)  # results taken from each search before merging
     rrf_k: int = Field(gt=0)  # reciprocal rank fusion constant
+    path_weights: tuple[PathWeight, ...] = ()  # D57: first matching pattern wins
+
+
+class AnalyzerSettings(_Config):
+    max_modules: int = Field(gt=0)
+    max_digest_chars: int = Field(gt=0)  # per module, sent in each map call
+    readme_chars: int = Field(ge=0)  # README text given to the reduce call
+    chat_timeout_s: float = Field(gt=0)  # includes waiting on the gateway's budget
 
 
 class RagConfig(_Config):
@@ -47,6 +60,7 @@ class RagConfig(_Config):
     chunker: ChunkerLimits
     embed: EmbedSettings
     retriever: RetrieverSettings
+    analyzer: AnalyzerSettings
 
 
 def load_rag_config(path: Path | None = None) -> RagConfig:

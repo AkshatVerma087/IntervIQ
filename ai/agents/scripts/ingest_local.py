@@ -37,10 +37,7 @@ async def main(repo: Path, commit: str, query_only: bool, queries: list[str]) ->
         repo_id = uuid.uuid5(uuid.NAMESPACE_URL, repo.resolve().as_uri())
         store = PgVectorStore(conn, repo_id, commit)
         if not query_only:
-            await conn.execute(
-                "DELETE FROM chunks WHERE repo_id = %s AND commit_sha = %s",
-                (repo_id, commit),
-            )
+            await store.clear()
             started = time.perf_counter()
             count = await ingest_repo(repo, config, store, embedder)
             print(f"ingested {count} chunks in {time.perf_counter() - started:.1f}s")

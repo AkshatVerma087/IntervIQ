@@ -59,6 +59,54 @@ async def test_store_only_sees_its_own_commit(filled, conn):
     assert await other.get([id_]) == {}
 
 
+async def test_keyword_search_stems_words(store):
+    text = "def skip(p):  # rejects symlinks"
+    await store.add([Chunk("files.py", 1, 2, text, "python", "skip")], VECTORS[:1])
+    assert await store.keyword_search("how are symlinks rejected", k=5) != []
+
+
+async def test_outline_gives_first_lines_in_file_order(store):
+    await store.add(
+        [
+            Chunk("b.py", 9, 9, "def late(): ...", "python", "late"),
+            Chunk("b.py", 1, 3, "def early():\n    pass", "python", "early"),
+            Chunk("a.md", 1, 1, "# Title", None, None),
+        ],
+        VECTORS,
+    )
+    assert [(r.path, r.symbol, r.first_line) for r in await store.outline()] == [
+        ("a.md", None, "# Title"),
+        ("b.py", "early", "def early():"),
+        ("b.py", "late", "def late(): ..."),
+    ]
+
+
+async def test_file_text_joins_chunks_and_cuts(filled):
+    assert await filled.file_text("README.md", 7) == "IntervI"
+    assert await filled.file_text("missing.md", 100) == ""
+
+
+async def test_cache_round_trip_is_scoped_to_the_commit(store, conn):
+    assert await store.get_cached("profile") is None
+    await store.set_cached("profile", "{}")
+    await store.set_cached("profile", '{"a": 1}')
+    repo_id, commit = store._scope
+    same = PgVectorStore(conn, repo_id, commit)
+    assert await same.get_cached("profile") == '{"a": 1}'
+    assert await PgVectorStore(conn, repo_id, "other").get_cached("profile") is None
+
+
+async def test_clear_deletes_only_this_commit(filled, conn):
+    repo_id, _ = filled._scope
+    other = PgVectorStore(conn, repo_id, "another-commit")
+    await other.add(CHUNKS[:1], VECTORS[:1])
+    await filled.set_cached("ingested", "3")
+    await filled.clear()
+    assert await filled.outline() == []
+    assert await filled.get_cached("ingested") is None
+    assert len(await other.outline()) == 1
+
+
 async def test_add_requires_one_vector_per_chunk(store):
     with pytest.raises(ValueError):
         await store.add(CHUNKS, VECTORS[:2])

@@ -1,0 +1,36 @@
+# Retrieval cases (D57), run against the IntervIQ repo itself:
+#   uv run --env-file ../.env python agents/scripts/eval_retrieval.py ..
+# A hit counts when its file is `path` and its text contains `contains`
+# (a code line, so the cases survive line-number changes). Any listed target counts.
+cases:
+  - query: how are symlinks rejected
+    expect:
+      - { path: ai/agents/src/agents/rag/loading/files.py, contains: "def _is_indexable" }
+  - query: how is the .gitignore file read
+    expect:
+      - { path: ai/agents/src/agents/rag/loading/files.py, contains: "def _gitignore" }
+  - query: how are vector and keyword search results merged
+    expect:
+      - { path: ai/agents/src/agents/rag/retrieval/retriever.py, contains: "def fuse" }
+  - query: how does the token budget wait until enough tokens are available
+    expect:
+      - { path: ai/gateway/src/gateway/budget.py, contains: "async def acquire" }
+  - query: how is a source file split into functions and classes
+    expect:
+      - { path: ai/agents/src/agents/rag/chunking/chunker.py, contains: "def _symbols" }
+  - query: what happens when a JSON reply does not match the schema
+    expect:
+      - { path: ai/gateway/src/gateway/core.py, contains: "async def chat_json" }
+      - { path: ai/agents/src/agents/platform/llm.py, contains: "async def chat_json" }
+  - query: how is the retry-after header read
+    expect:
+      - { path: ai/gateway/src/gateway/adapters/llm.py, contains: "def _retry_after" }
+  - query: how does a role switch to the fallback model on the daily limit
+    expect:
+      - { path: ai/gateway/src/gateway/adapters/llm.py, contains: "async def _create" }
+  - query: how are tsquery operators in a search query made safe
+    expect:
+      - { path: ai/agents/src/agents/rag/storage/store.py, contains: "no tsquery operator from the" }
+  - query: what happens when an API key environment variable is missing
+    expect:
+      - { path: ai/gateway/src/gateway/registry.py, contains: "def load_registry" }

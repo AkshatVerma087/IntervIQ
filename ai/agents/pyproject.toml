@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "common",
     "httpx>=0.29.0",
+    "langgraph>=1.2.25",
     "pathspec>=1.1.1",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
