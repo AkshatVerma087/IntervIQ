@@ -1,10 +1,30 @@
 """The state all agent graphs share: ingest fills the repo part, interviews the rest."""
 
-from typing import Any, TypedDict
+import operator
+from typing import Annotated, Literal, TypedDict
 
 from .ingest.profile import RepoProfile
+from .interview.evaluator import Evaluation
+from .interview.interviewer import Action, Speaker
 from .interview.plan import Plan
 from .platform.prompts import Difficulty
+
+TurnKind = Literal["question", "follow_up", "answer", "closing"]
+
+
+class TurnRecord(TypedDict):
+    """One turn, shaped like the `turns` table."""
+
+    seq: int
+    topic_id: int | None  # None for the closing message
+    speaker: Speaker
+    kind: TurnKind
+    text: str
+
+
+def add_tokens(a: dict[str, int], b: dict[str, int]) -> dict[str, int]:
+    """Groq tokens per role, summed across nodes."""
+    return {role: a.get(role, 0) + b.get(role, 0) for role in a.keys() | b.keys()}
 
 
 class InterviewState(TypedDict, total=False):
@@ -21,5 +41,11 @@ class InterviewState(TypedDict, total=False):
     areas: list[str]  # D83
     max_questions: int  # D85: optional, within interview.yaml's max
     plan: Plan
-    transcript: list[dict[str, Any]]
-    evaluations: list[dict[str, Any]]
+    topic_index: int  # the topic being asked about
+    follow_ups: int  # follow-ups asked on it so far
+    action: Action  # the Interviewer's last choice (D75)
+    summary: str  # earlier topics (D89)
+    # Appended to by each node, so a node returns only what is new.
+    transcript: Annotated[list[TurnRecord], operator.add]
+    evaluations: Annotated[list[Evaluation], operator.add]
+    tokens: Annotated[dict[str, int], add_tokens]
