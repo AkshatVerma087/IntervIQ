@@ -101,18 +101,28 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens.
 
 ### AI Phase 5: Report agent
+Built in parallel with Phase 4 by a teammate (D74). The Report agent reads the Evaluator's output, so agree its shape with Phase 4 first.
+- [ ] **Decide:** the shapes shared with Phase 4 (plan topic, transcript turn, evaluation) and where they live
+- [ ] **Decide:** whether overall and per-area scores are computed in code or written by the model
 - [ ] Write the Report agent: overall and per-area scores, summary, strengths, and suggestions tied to file and line ranges with a priority
 - [ ] Make the output match the `reports` and `report_suggestions` tables
 - **Done when:** the terminal interview ends with a report like that.
 
 ### AI Phase 6: service integration (Redis and HTTP)
-- [ ] Write the contracts: `contracts/openapi/agents.yaml` and `gateway.yaml`, `contracts/jobs/`, `contracts/events/`, plus the generated Python types (`packages/contracts-py`)
+The ingest half (Redis, contracts for jobs and events, worker, publisher, tests) is built now, alongside Phase 4 (D75). The interview endpoints and the evaluator queue wait for Phase 4.
+- [x] **Decide:** Redis client and server: redis-py + Valkey (D76)
+- [x] **Decide:** schemas: Pydantic models exported to JSON Schema in `contracts/`, with a drift test (D77)
+- [x] **Decide:** results reach Go on a durable result stream; progress on pub/sub (D78)
+- [x] **Decide:** reclaim after 5 min, dead-letter after 3 deliveries, one channel per job `events:job:<id>` (D79)
+- [ ] Add a Valkey service to `infra/compose.yaml` with AOF persistence turned on
+- [ ] Write the job and event models and export them to `contracts/jobs/` and `contracts/events/`, with a drift test (D77)
+- [ ] Add the Redis settings (URL, stream, group and channel names, idle time, max attempts) to the agents config
+- [ ] Write the event publisher: progress on pub/sub, done and failed also on the result stream (D78)
+- [ ] Write the ingest worker: XREADGROUP, validate the job (`repo_path` must stay inside the workspace), run the ingest graph, XACK; XAUTOCLAIM and the dead-letter stream (D79)
+- [ ] Add integration tests against a real Valkey
+- After Phase 4: `contracts/openapi/agents.yaml`, the internal HTTP API (StartInterview, SubmitTurn, GetReport, SSE), question-token events, and the evaluator queue below
 - [ ] Write the internal HTTP API: StartInterview, SubmitTurn and GetReport, with SSE streaming
-- [ ] Write the ingest worker: Redis Streams XREADGROUP, XACK when done, retries and a dead-letter stream
-- [ ] Write the event publisher: Redis pub/sub for progress, question tokens and status
 - [ ] Queue evaluator calls that hit the daily limit (the gateway's "daily limit, retry after" error) on a Redis Stream, and run them once the limit resets (D37)
-- [ ] Add a Redis service to `infra/compose.yaml` with AOF persistence turned on
-- [ ] Add integration tests against a real Redis
 - **Done when:** a job added by hand to the stream is ingested, and its events show up on pub/sub.
 
 ### AI Phase 7: voice
