@@ -3,6 +3,8 @@
 from typing import Any, TypedDict
 
 from .ingest.profile import RepoProfile
+from .interview.plan import Plan
+from .platform.prompts import Difficulty
 
 
 class InterviewState(TypedDict, total=False):
@@ -14,7 +16,10 @@ class InterviewState(TypedDict, total=False):
     # Ingest graph (AI Phase 3).
     chunk_count: int
     profile: RepoProfile
-    # Interview graph (AI Phase 4); their shapes are defined there.
-    plan: list[dict[str, Any]]
+    # Interview graph (AI Phase 4). The caller sets the interview's choices.
+    difficulty: Difficulty  # D74
+    areas: list[str]  # D83
+    max_questions: int  # D85: optional, within interview.yaml's max
+    plan: Plan
     transcript: list[dict[str, Any]]
     evaluations: list[dict[str, Any]]
