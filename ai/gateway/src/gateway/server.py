@@ -3,6 +3,7 @@
 Run from ai/:  uv run --env-file ../.env uvicorn gateway.server:app
 """
 
+import json
 import logging
 import math
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -53,6 +54,11 @@ class ChatRequest(_Request):
     role: str
     messages: list[ChatMessage] = Field(min_length=1)
     json_schema: JsonSchema | None = None  # ask for JSON of this shape
+
+
+class ChatStreamRequest(_Request):
+    role: str
+    messages: list[ChatMessage] = Field(min_length=1)
 
 
 class ChatResponse(BaseModel):
@@ -116,7 +122,49 @@ def create_app(make_gateway: Callable[[], Gateway]) -> FastAPI:
             completion_tokens=c.completion_tokens,
         )
 
+    @app.post(
+        "/chat/stream",
+        response_class=StreamingResponse,
+        responses={200: {"content": {"text/event-stream": {}}}},
+    )
+    async def chat_stream(body: ChatStreamRequest, request: Request):
+        """SSE (D86): `delta` events, then `done` with token counts, or `error`."""
+        gateway = request.app.state.gateway
+        if body.role not in gateway.registry.llm:
+            raise HTTPException(404, f"unknown LLM role {body.role!r}")
+        # Started here, so errors before the first token are normal JSON responses.
+        stream = await gateway.stream(
+            body.role, [m.model_dump() for m in body.messages]
+        )
+
+        async def events():
+            try:
+                async for text in stream.chunks:
+                    yield _sse("delta", {"text": text})
+            except GatewayError as e:
+                log.warning(
+                    "stream failed", extra={"role": body.role, "detail": str(e)}
+                )
+                yield _sse("error", error_body(e.code, str(e)))
+                return
+            yield _sse(
+                "done",
+                {
+                    "model": stream.model,
+                    "fallback": stream.fallback,
+                    "prompt_tokens": stream.usage.prompt_tokens,
+                    "completion_tokens": stream.usage.completion_tokens,
+                },
+            )
+
+        return StreamingResponse(events(), media_type="text/event-stream")
+
     return app
+
+
+def _sse(event: str, data: dict[str, Any]) -> str:
+    # JSON keeps newlines in the text from breaking the event.
+    return f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
 
 
 def _add_error_handlers(app: FastAPI) -> None:

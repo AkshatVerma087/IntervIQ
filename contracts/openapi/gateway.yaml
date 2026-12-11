@@ -60,6 +60,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /chat/stream:
+    post:
+      summary: Chat Stream
+      description: 'SSE (D86): `delta` events, then `done` with token counts, or `error`.'
+      operationId: chat_stream_chat_stream_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatStreamRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/event-stream: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     ChatMessage:
@@ -126,6 +148,23 @@ components:
       - prompt_tokens
       - completion_tokens
       title: ChatResponse
+    ChatStreamRequest:
+      properties:
+        role:
+          type: string
+          title: Role
+        messages:
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+          type: array
+          minItems: 1
+          title: Messages
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - messages
+      title: ChatStreamRequest
     EmbedRequest:
       properties:
         texts:

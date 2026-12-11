@@ -39,11 +39,18 @@ class Completion:
     completion_tokens: int = 0  # includes gpt-oss's hidden reasoning
 
 
+@dataclass(slots=True)
+class Usage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
 @dataclass(frozen=True, slots=True)
 class TextStream:
     model: str
     fallback: bool
     chunks: AsyncIterator[str]
+    usage: Usage  # filled in from the last chunk, once `chunks` is used up
 
 
 class GroqAdapter:
@@ -83,7 +90,8 @@ class GroqAdapter:
         raw, model, fallback = await self._create(
             name, role, messages, {"stream": True}
         )
-        return TextStream(model, fallback, _deltas(await raw.parse()))
+        usage = Usage()
+        return TextStream(model, fallback, _deltas(await raw.parse(), usage), usage)
 
     def active_model(self, role: LLMRole) -> tuple[str | None, bool]:
         """The model the role would use now, and whether it is the fallback."""
@@ -180,12 +188,16 @@ def _tiktoken_counter(encoding_name: str) -> Callable[[str], int]:
     return lambda text: len(encoding.encode(text, disallowed_special=()))
 
 
-async def _deltas(stream: groq.AsyncStream) -> AsyncIterator[str]:
+async def _deltas(stream: groq.AsyncStream, usage: Usage) -> AsyncIterator[str]:
     # The context manager closes the HTTP response even if the caller stops early.
     async with stream:
         try:
             async for chunk in stream:
                 if chunk.choices and (text := chunk.choices[0].delta.content):
                     yield text
+                # Groq puts the token counts on the last chunk, under x_groq.
+                if chunk.x_groq and (counts := chunk.x_groq.usage):
+                    usage.prompt_tokens = counts.prompt_tokens
+                    usage.completion_tokens = counts.completion_tokens
         except groq.APIError as e:
             raise GatewayError(f"Groq stream failed ({type(e).__name__})") from e
