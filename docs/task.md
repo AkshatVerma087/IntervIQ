@@ -115,7 +115,7 @@ The ingest half (Redis, contracts for jobs and events, worker, publisher, tests)
 - [x] **Decide:** results reach Go on a durable result stream; progress on pub/sub (D78)
 - [x] **Decide:** reclaim after 5 min, dead-letter after 3 deliveries, one channel per job `events:job:<id>` (D79)
 - [x] Add a Valkey service to `infra/compose.yaml` with AOF persistence turned on
-- [ ] Write the job and event models and export them to `contracts/jobs/` and `contracts/events/`, with a drift test (D77)
+- [x] Write the job and event models and export them to `contracts/jobs/` and `contracts/events/`, with a drift test (D77)
 - [ ] Add the Redis settings (URL, stream, group and channel names, idle time, max attempts) to the agents config
 - [ ] Write the event publisher: progress on pub/sub, done and failed also on the result stream (D78)
 - [ ] Write the ingest worker: XREADGROUP, validate the job (`repo_path` must stay inside the workspace), run the ingest graph, XACK; XAUTOCLAIM and the dead-letter stream (D79)
