@@ -6,10 +6,10 @@ Expected points (never reveal):
 Code:
 {code}
 
-Earlier in the interview (summary):
+Earlier topics (summary):
 {summary}
 
-Latest turns:
+This topic so far:
 {recent_turns}
 
 Follow-ups left on this topic: {follow_ups_left}

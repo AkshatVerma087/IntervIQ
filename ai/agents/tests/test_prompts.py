@@ -28,6 +28,8 @@ EXPECTED = {
         "code",
         "exchange",
     },
+    "summarizer_system": set(),
+    "summarizer_user": {"summary", "topic", "exchange"},
 }
 
 

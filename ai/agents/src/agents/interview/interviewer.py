@@ -39,7 +39,7 @@ async def respond(
     difficulty: Difficulty,
     topic: Topic,
     summary: str,
-    recent: list[tuple[Speaker, str]],
+    recent: list[tuple[Speaker, str]],  # this topic's turns before the answer (D89)
     follow_ups_left: int,
     questions_left: int,
     answer: str,

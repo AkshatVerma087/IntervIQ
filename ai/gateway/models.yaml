@@ -40,6 +40,12 @@ llm:
     api_key_env: GROQ_API_KEY
     max_completion_tokens: 2048
     reasoning_effort: medium
+  summarizer: # D88: folds each finished topic into the interview's running summary
+    provider: groq
+    model: openai/gpt-oss-20b
+    api_key_env: GROQ_API_KEY
+    max_completion_tokens: 512 # ~150-token summary plus low reasoning
+    reasoning_effort: low
   report: # D39: summarises scores already made, so low reasoning is enough
     provider: groq
     model: openai/gpt-oss-120b

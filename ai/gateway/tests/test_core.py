@@ -53,7 +53,7 @@ def make_gateway(registry, llm):
 
 
 def test_registry_loads_every_role(registry):
-    roles = {"interviewer", "analyzer", "planner", "evaluator", "report"}
+    roles = {"interviewer", "analyzer", "planner", "evaluator", "summarizer", "report"}
     assert set(registry.llm) == roles
     assert registry.role("interviewer").api_key_env == "GROQ_API_KEY"
     with pytest.raises(ValueError, match="unknown LLM role"):

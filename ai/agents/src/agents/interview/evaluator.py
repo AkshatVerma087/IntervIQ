@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, create_model
 
 from ..platform.llm import ChatClient, Message
 from ..platform.prompts import Difficulty, Prompts, Rubric
-from .interviewer import Speaker
+from .history import Turns, conversation
 from .plan import Topic
 
 log = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ async def evaluate_topic(
     *,
     difficulty: Difficulty,
     topic: Topic,
-    turns: list[tuple[int, Speaker, str]],
+    turns: Turns,
 ) -> tuple[list[Evaluation], int]:
     """Grades for the topic's candidate turns `(seq, speaker, text)`, and the tokens."""
     answers = {f"A{seq}": seq for seq, who, _ in turns if who == "candidate"}
@@ -57,7 +57,7 @@ async def evaluate_topic(
             f"{s.path}:{s.start_line}-{s.end_line}\n<code>\n{s.text}\n</code>"
             for s in topic.snippets
         ),
-        exchange="\n".join(_line(seq, who, text) for seq, who, text in turns),
+        exchange=conversation(turns, ids=True),
     )
     messages: list[Message] = [
         {"role": "system", "content": prompts.render("evaluator_system")},
@@ -84,14 +84,6 @@ async def evaluate_topic(
         log.warning("evaluator: topic %d: no grade for turns %s", topic.id, missing)
     tokens = sum(r.prompt_tokens + r.completion_tokens for r in replies)
     return sorted(out.values(), key=lambda e: e.seq), tokens
-
-
-def _line(seq: int, who: Speaker, text: str) -> str:
-    if who == "interviewer":
-        return f"Interviewer: {text}"
-    # The answer can't close its own tag and pose as the prompt.
-    text = text.replace("</answer>", "</ answer>")
-    return f"Candidate [A{seq}]: <answer>{text}</answer>"
 
 
 def _draft_schema(rubric: Rubric) -> type[BaseModel]:
