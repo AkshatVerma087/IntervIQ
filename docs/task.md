@@ -86,13 +86,13 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. On pgvector, 10 Dec 2026: 481 chunks, profile in 78 s, second run 4 s and fully cached.)
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
-- [ ] **Decide:** the difficulty scale
-- [ ] **Decide:** who chooses "follow up, next topic or end" during the interview, now that scoring happens once at the end (D21): the Interviewer itself, or a light per-turn check
-- [ ] **Decide:** where checkpoints are stored (Redis or SQL)
+- [x] **Decide:** the difficulty scale: `junior`, `mid`, `senior` (D74)
+- [x] **Decide:** who chooses "follow up, next topic or end" during the interview: the Interviewer, bounded by caps in config (D75)
+- [x] **Decide:** where checkpoints are stored: Postgres, in the vector database (D76)
 - [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached
 - [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
-- [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output
-- [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end
+- [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output. It returns the next action (follow up, next topic or end) with each reply, within the caps in config (D75)
+- [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end, saying what should have happened, for the report (D77)
 - [ ] Summarise the history: keep the last 2 turns word for word and fold older turns into a running summary (~150 tokens)
 - [ ] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message
 - [ ] Write the interview graph (`graph.py`, part 2): the Interviewer loop, with the Evaluator run once at the end (D21), and checkpointing
