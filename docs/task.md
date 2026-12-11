@@ -89,8 +89,8 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] **Decide:** the difficulty scale: `junior`, `mid`, `senior` (D74)
 - [x] **Decide:** who chooses "follow up, next topic or end" during the interview: the Interviewer, bounded by caps in config (D75)
 - [x] **Decide:** where checkpoints are stored: Postgres, in the vector database (D76)
-- [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached
-- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
+- [x] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached. One `.md` per prompt, filled with `str.format` (D78); 4-dimension rubric (D79) in `rubrics/rubric.yaml` with a `version` (D80); loaded and checked by `agents/platform/prompts.py`
+- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points, the opening question (D82) and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
 - [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output. It returns the next action (follow up, next topic or end) with each reply, within the caps in config (D75)
 - [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end, saying what should have happened, for the report (D77)
 - [ ] Summarise the history: keep the last 2 turns word for word and fold older turns into a running summary (~150 tokens)
