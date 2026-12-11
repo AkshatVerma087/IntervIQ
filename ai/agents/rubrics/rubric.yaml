@@ -1,0 +1,30 @@
+# Scoring rubric (D79). The Evaluator scores each dimension 0-100 against the
+# candidate's level (D74). Bump `version` on any change: it is saved with every
+# evaluation as evaluations.rubric_version (D80).
+version: "1"
+
+dimensions:
+  correctness:
+    description: Is what the candidate says about the code right?
+    levels:
+      junior: Describes what the code does without major errors; small slips are fine.
+      mid: Accurate about behaviour, including error paths and the main edge cases.
+      senior: Precise about behaviour, edge cases and failure modes, and corrects any wrong premise in the question.
+  depth:
+    description: Does the answer explain why, not just what?
+    levels:
+      junior: Gives a reason for the main design choice in the code.
+      mid: Explains the reasons behind the design and names at least one alternative.
+      senior: Weighs alternatives and their tradeoffs (performance, safety, maintainability) and says when the choice would stop being right.
+  code_grounding:
+    description: Does the answer refer to the actual code in this repo?
+    levels:
+      junior: Points to the right file or function.
+      mid: Ties claims to specific functions, data flow or lines in the code.
+      senior: Moves across files to show how the parts interact, and spots issues in the code itself.
+  communication:
+    description: Is the answer clear, structured and to the point?
+    levels:
+      junior: Understandable, even if loosely ordered.
+      mid: Structured, concise and uses the right terms.
+      senior: Leads with the key point, adjusts detail to the question, and is precise without padding.
