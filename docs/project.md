@@ -54,7 +54,7 @@ Observability for every service: structured logs with request IDs are decided fo
 - `interviews`: repo_profile_id (RESTRICT), difficulty ∈ {junior, mid, senior} (D74), areas jsonb, voice_enabled, max_questions, status ∈ {created, planning, in_progress, reporting, completed, abandoned, failed}, checkpoint_thread_id (UQ), started_at, ended_at.
 - `interview_topics`: interview_id (CASCADE), seq, area ∈ {system_design, design_patterns, code_specific}, title, target_files jsonb, expected_points jsonb, status ∈ {pending, asked, done, skipped}.
 - `turns`: interview_id (CASCADE), topic_id (SET NULL), reply_to_turn_id (SET NULL), seq, role ∈ {interviewer, candidate}, kind ∈ {question, follow_up, hint, answer, closing}, content, source ∈ {text, voice}, audio_path. UQ (interview_id, seq).
-- `evaluations`: turn_id (UQ, CASCADE), overall_score 0–100, scores jsonb (one per rubric dimension), signal ∈ {follow_up, next_topic, end}, notes, rubric_version, model.
+- `evaluations`: turn_id (UQ, CASCADE), overall_score 0–100 (mean of the dimension scores, D87), scores jsonb (one per rubric dimension), signal ∈ {follow_up, next_topic, end}, notes, rubric_version, model.
 - `reports`: interview_id (UQ, CASCADE), overall_score, area_scores jsonb, summary, strengths jsonb, model.
 - `report_suggestions`: report_id (CASCADE), seq, area, title, detail, file_path, line_start, line_end, priority ∈ {high, medium, low}.
 
