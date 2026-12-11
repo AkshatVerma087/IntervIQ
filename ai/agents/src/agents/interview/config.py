@@ -1,13 +1,25 @@
-"""Interview settings (D85) and areas (D83), read from ai/agents/interview.yaml."""
+"""Interview settings (D85), areas (D83) and fixed texts (D90), from interview.yaml."""
 
 import os
+import random
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from string import Formatter
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 INTERVIEW_FILE_ENV = "AGENTS_INTERVIEW_FILE"
 _DEFAULT_FILE = Path(__file__).resolve().parents[3] / "interview.yaml"
+
+MessageKind = Literal["greeting", "next_topic", "closing"]
+# Each kind's placeholders: (required, allowed). An opener must carry its question.
+_PLACEHOLDERS: dict[MessageKind, tuple[set[str], set[str]]] = {
+    "greeting": ({"question"}, {"title", "question"}),
+    "next_topic": ({"question"}, {"title", "question"}),
+    "closing": (set(), set()),
+}
 
 
 class _Config(BaseModel):
@@ -42,10 +54,40 @@ class Area(_Config):
     queries: tuple[str, ...] = Field(min_length=1)
 
 
+class Messages(_Config):
+    """Fixed texts said without a model call (D90), a few wordings each (D91)."""
+
+    greeting: tuple[str, ...] = Field(min_length=1)
+    next_topic: tuple[str, ...] = Field(min_length=1)
+    closing: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_placeholders(self) -> "Messages":
+        for kind, (required, allowed) in _PLACEHOLDERS.items():
+            for text in getattr(self, kind):
+                fields = {f for _, f, _, _ in Formatter().parse(text) if f is not None}
+                if not required <= fields <= allowed:
+                    raise ValueError(
+                        f"messages.{kind}: {text[:40]!r}... must use {sorted(required)}"
+                        f" and only {sorted(allowed)}"
+                    )
+        return self
+
+    def say(
+        self,
+        kind: MessageKind,
+        pick: Callable[[Sequence[str]], str] = random.choice,
+        **values: str,
+    ) -> str:
+        """One wording of `kind`, filled in. Values go in as plain text (D78)."""
+        return pick(getattr(self, kind)).format(**values)
+
+
 class InterviewConfig(_Config):
     caps: Caps
     planner: PlannerSettings
     areas: dict[str, Area] = Field(min_length=1)
+    messages: Messages
 
     def topic_count(self, max_questions: int | None = None) -> int:
         """The caller's max_questions, or the default; within 1..max (D85)."""

@@ -10,6 +10,22 @@ planner: # D84: one call per chosen area
   max_snippet_chars: 1500 # each excerpt is cut to this, about 400 tokens
   chat_timeout_s: 300 # includes waiting on the gateway's budget
 
+# D90, D91: said as-is, no model call; one wording is picked at random each time.
+# greeting and next_topic must use {question} (the topic's opener) and may use {title}.
+messages:
+  greeting:
+    - "Hi, thanks for joining. I'll ask you about your repository, with a follow-up or two along the way. Answer as you would in a real interview, and point to the code where you can. Let's start with {title}.\n\n{question}"
+    - "Hello! We'll go through a few questions about your code, with some follow-ups. Take your time, and name files or functions when it helps. First up: {title}.\n\n{question}"
+    - "Welcome. This is a mock interview about your own repository. There are no trick questions: explain your code as you would to a colleague. We'll begin with {title}.\n\n{question}"
+  next_topic:
+    - "Thanks. Let's move on to {title}.\n\n{question}"
+    - "Got it. Next topic: {title}.\n\n{question}"
+    - "Okay, let's switch to {title}.\n\n{question}"
+  closing:
+    - "That's all my questions. Thanks for walking me through your code. Your report is being prepared and will be ready shortly."
+    - "That wraps up the interview. Thank you for your time. I'm putting your report together now."
+    - "We're done. Thanks for talking through your repository with me. Your report will be ready in a moment."
+
 # D83: the areas the user can pick. Queries find each area's code (D51, D57).
 areas:
   architecture:
