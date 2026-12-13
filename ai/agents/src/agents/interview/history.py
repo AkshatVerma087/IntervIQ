@@ -1,7 +1,7 @@
-"""Interview history (D88, D89): this topic word for word, earlier ones summarised.
+"""Interview history (D94, D95): this topic word for word, earlier ones summarised.
 
 When the interview moves on, the `summarizer` role folds the finished topic into the
-running summary. This runs while the candidate reads the next opener (D82), so a
+running summary. This runs while the candidate reads the next opener (D88), so a
 failed call doesn't stop the interview: the old summary is kept with the topic's title.
 """
 

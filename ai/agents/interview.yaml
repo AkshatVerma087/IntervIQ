@@ -1,16 +1,16 @@
-# Interview settings (D85). Path overridable with AGENTS_INTERVIEW_FILE.
+# Interview settings (D91). Path overridable with AGENTS_INTERVIEW_FILE.
 
 caps:
   topics: { default: 5, max: 10 } # opening questions; the caller may pass max_questions
-  follow_ups: { default: 2, max: 2 } # per topic (D75)
+  follow_ups: { default: 2, max: 2 } # per topic (D81)
 
-planner: # D84: one call per chosen area
+planner: # D90: one call per chosen area
   snippets_per_area: 6 # code excerpts sent in each area's call
   hits_per_query: 4 # retriever results taken for each of an area's queries
   max_snippet_chars: 1500 # each excerpt is cut to this, about 400 tokens
   chat_timeout_s: 300 # includes waiting on the gateway's budget
 
-# D90, D91: said as-is, no model call; one wording is picked at random each time.
+# D96, D97: said as-is, no model call; one wording is picked at random each time.
 # greeting and next_topic must use {question} (the topic's opener) and may use {title}.
 messages:
   greeting:
@@ -26,7 +26,7 @@ messages:
     - "That wraps up the interview. Thank you for your time. I'm putting your report together now."
     - "We're done. Thanks for talking through your repository with me. Your report will be ready in a moment."
 
-# D83: the areas the user can pick. Queries find each area's code (D51, D57).
+# D89: the areas the user can pick. Queries find each area's code (D51, D57).
 areas:
   architecture:
     description: how the main components fit together, their boundaries and the data flow between them

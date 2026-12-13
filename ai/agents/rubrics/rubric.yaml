@@ -1,6 +1,6 @@
-# Scoring rubric (D79). The Evaluator scores each dimension 0-100 against the
-# candidate's level (D74). Bump `version` on any change: it is saved with every
-# evaluation as evaluations.rubric_version (D80).
+# Scoring rubric (D85). The Evaluator scores each dimension 0-100 against the
+# candidate's level (D80). Bump `version` on any change: it is saved with every
+# evaluation as evaluations.rubric_version (D86).
 version: "1"
 
 dimensions:

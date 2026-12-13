@@ -1,4 +1,4 @@
-"""Interview settings (D85), areas (D83) and fixed texts (D90), from interview.yaml."""
+"""Interview settings (D91), areas (D89) and fixed texts (D96), from interview.yaml."""
 
 import os
 import random
@@ -39,7 +39,7 @@ class Cap(_Config):
 
 class Caps(_Config):
     topics: Cap
-    follow_ups: Cap  # per topic (D75)
+    follow_ups: Cap  # per topic (D81)
 
 
 class PlannerSettings(_Config):
@@ -55,7 +55,7 @@ class Area(_Config):
 
 
 class Messages(_Config):
-    """Fixed texts said without a model call (D90), a few wordings each (D91)."""
+    """Fixed texts said without a model call (D96), a few wordings each (D97)."""
 
     greeting: tuple[str, ...] = Field(min_length=1)
     next_topic: tuple[str, ...] = Field(min_length=1)
@@ -79,7 +79,7 @@ class Messages(_Config):
         pick: Callable[[Sequence[str]], str] = random.choice,
         **values: str,
     ) -> str:
-        """One wording of `kind`, filled in. Values go in as plain text (D78)."""
+        """One wording of `kind`, filled in. Values go in as plain text (D84)."""
         return pick(getattr(self, kind)).format(**values)
 
 
@@ -90,7 +90,7 @@ class InterviewConfig(_Config):
     messages: Messages
 
     def topic_count(self, max_questions: int | None = None) -> int:
-        """The caller's max_questions, or the default; within 1..max (D85)."""
+        """The caller's max_questions, or the default; within 1..max (D91)."""
         n = self.caps.topics.default if max_questions is None else max_questions
         if not 1 <= n <= self.caps.topics.max:
             raise ValueError(f"max_questions must be 1..{self.caps.topics.max}")

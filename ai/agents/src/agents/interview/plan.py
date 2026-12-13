@@ -33,7 +33,7 @@ class Topic(BaseModel):
     title: str
     target_files: list[str]
     expected_points: list[str]
-    question: str  # the opening question (D82)
+    question: str  # the opening question (D88)
     snippets: list[Snippet]  # 1-2, reused by the Interviewer every turn
 
 

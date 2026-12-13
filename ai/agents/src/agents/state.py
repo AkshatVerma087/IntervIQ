@@ -37,14 +37,14 @@ class InterviewState(TypedDict, total=False):
     chunk_count: int
     profile: RepoProfile
     # Interview graph (AI Phase 4). The caller sets the interview's choices.
-    difficulty: Difficulty  # D74
-    areas: list[str]  # D83
-    max_questions: int  # D85: optional, within interview.yaml's max
+    difficulty: Difficulty  # D80
+    areas: list[str]  # D89
+    max_questions: int  # D91: optional, within interview.yaml's max
     plan: Plan
     topic_index: int  # the topic being asked about
     follow_ups: int  # follow-ups asked on it so far
-    action: Action  # the Interviewer's last choice (D75)
-    summary: str  # earlier topics (D89)
+    action: Action  # the Interviewer's last choice (D81)
+    summary: str  # earlier topics (D95)
     # Appended to by each node, so a node returns only what is new.
     transcript: Annotated[list[TurnRecord], operator.add]
     evaluations: Annotated[list[Evaluation], operator.add]

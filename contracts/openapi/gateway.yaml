@@ -63,7 +63,7 @@ paths:
   /chat/stream:
     post:
       summary: Chat Stream
-      description: 'SSE (D86): `delta` events, then `done` with token counts, or `error`.'
+      description: 'SSE (D92): `delta` events, then `done` with token counts, or `error`.'
       operationId: chat_stream_chat_stream_post
       requestBody:
         content:

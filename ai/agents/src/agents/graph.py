@@ -4,8 +4,8 @@ A repo commit's chunks live in the vector database, scoped by (repo_id, commit_s
 (D58, D71). The ingest marker, the profile and plans are cached next to them (D56,
 D69), so running a graph again on the same commit pays for nothing twice.
 
-The interview pauses at `wait` for each answer (D92) and is resumed with
-`Command(resume=answer)`; checkpoints make that survive a restart (D76). A node runs
+The interview pauses at `wait` for each answer (D98) and is resumed with
+`Command(resume=answer)`; checkpoints make that survive a restart (D82). A node runs
 again from the top when resumed, so only `wait` calls `interrupt()` and the nodes
 that say something never pause. Text for the candidate goes out on the custom stream
 as `{"text": ...}` pieces.

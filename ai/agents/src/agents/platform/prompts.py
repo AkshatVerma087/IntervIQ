@@ -1,4 +1,4 @@
-"""Prompt templates (D78) and the scoring rubric (D79), read from ai/agents/ (D80).
+"""Prompt templates (D84) and the scoring rubric (D85), read from ai/agents/ (D86).
 
 Templates are trusted files; the values put into them are not. str.format does not
 re-read braces inside a value, so repo code and answers go in as plain text.
@@ -16,7 +16,7 @@ PROMPTS_DIR_ENV = "AGENTS_PROMPTS_DIR"
 RUBRIC_FILE_ENV = "AGENTS_RUBRIC_FILE"
 _AGENTS_DIR = Path(__file__).resolve().parents[3]
 
-Difficulty = Literal["junior", "mid", "senior"]  # D74
+Difficulty = Literal["junior", "mid", "senior"]  # D80
 LEVELS: tuple[str, ...] = get_args(Difficulty)
 
 

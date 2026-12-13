@@ -1,4 +1,4 @@
-"""Evaluator agent (D21, D77, D87): grades a topic's answers once, at the end.
+"""Evaluator agent (D21, D83, D93): grades a topic's answers once, at the end.
 
 One call per topic: the rubric for the candidate's level, the topic's expected points
 and code, and the conversation, each answer tagged with its turn seq. The schema is
@@ -26,9 +26,9 @@ class Evaluation(BaseModel):
     """One candidate answer's grade; matches the `evaluations` columns."""
 
     seq: int  # the candidate turn's seq
-    overall_score: int  # mean of `scores` (D87)
+    overall_score: int  # mean of `scores` (D93)
     scores: dict[str, int]
-    signal: Signal  # what should have happened next (D77)
+    signal: Signal  # what should have happened next (D83)
     notes: str
     rubric_version: str
     model: str

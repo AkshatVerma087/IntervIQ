@@ -14,7 +14,7 @@ def first(texts):
 def test_shipped_messages_fill_in_every_wording():
     for kind in ("greeting", "next_topic"):
         texts = getattr(MESSAGES, kind)
-        assert len(texts) > 1  # D91
+        assert len(texts) > 1  # D97
         for i in range(len(texts)):
             said = MESSAGES.say(kind, lambda t, i=i: t[i], **OPENER)
             assert said.endswith("\n\nHow are {reads} kept inside?")  # braces kept

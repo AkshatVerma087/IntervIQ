@@ -60,7 +60,7 @@ class ChatClient:
     ) -> AsyncIterator[str | Reply]:
         """The reply's text as it arrives, then one Reply with the whole text.
 
-        Reads the gateway's SSE (D86). A stream that fails part way, or ends
+        Reads the gateway's SSE (D92). A stream that fails part way, or ends
         without its `done` event, raises LLMError.
         """
         body = {"role": role, "messages": messages}

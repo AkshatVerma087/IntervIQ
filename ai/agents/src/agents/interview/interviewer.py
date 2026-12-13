@@ -1,8 +1,8 @@
-"""Interviewer agent (D75, D81): decides the next step and streams any follow-up.
+"""Interviewer agent (D81, D87): decides the next step and streams any follow-up.
 
 The reply's first line is `ACTION: follow_up | next_topic | end`; only a follow-up
 has text after it, which is streamed as it arrives. A first line that can't be read
-counts as next_topic (D81), and the caps always win over the model's choice.
+counts as next_topic (D87), and the caps always win over the model's choice.
 """
 
 import logging
@@ -39,7 +39,7 @@ async def respond(
     difficulty: Difficulty,
     topic: Topic,
     summary: str,
-    recent: list[tuple[Speaker, str]],  # this topic's turns before the answer (D89)
+    recent: list[tuple[Speaker, str]],  # this topic's turns before the answer (D95)
     follow_ups_left: int,
     questions_left: int,
     answer: str,
@@ -122,7 +122,7 @@ def _parse(head: str) -> Action:
 
 
 def _bounded(action: Action, follow_ups_left: int, questions_left: int) -> Action:
-    """The caps (D75, D85) win over the model's choice."""
+    """The caps (D81, D91) win over the model's choice."""
     if action == "follow_up" and follow_ups_left <= 0:
         action = "next_topic"
     if action == "next_topic" and questions_left <= 0:

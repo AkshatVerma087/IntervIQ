@@ -128,7 +128,7 @@ def create_app(make_gateway: Callable[[], Gateway]) -> FastAPI:
         responses={200: {"content": {"text/event-stream": {}}}},
     )
     async def chat_stream(body: ChatStreamRequest, request: Request):
-        """SSE (D86): `delta` events, then `done` with token counts, or `error`."""
+        """SSE (D92): `delta` events, then `done` with token counts, or `error`."""
         gateway = request.app.state.gateway
         if body.role not in gateway.registry.llm:
             raise HTTPException(404, f"unknown LLM role {body.role!r}")

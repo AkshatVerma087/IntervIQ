@@ -1,6 +1,6 @@
-"""Planner agent (D82, D84): plans the interview's topics, one call per chosen area.
+"""Planner agent (D88, D90): plans the interview's topics, one call per chosen area.
 
-Each area's queries (D83) retrieve its code; the call gets the repo profile and those
+Each area's queries (D89) retrieve its code; the call gets the repo profile and those
 excerpts and returns that area's share of the topics, each with its opening question.
 The model's output is untrusted: only excerpts it was given and their paths are kept.
 """

@@ -8,7 +8,7 @@ Then, from ai/:
 
 Runs the ingest graph first (cached per commit), then the interview. Each answer is
 one line; an empty line counts as "no answer". Stop with Ctrl+C at any time and run
-again with the printed --thread to carry on from the last checkpoint (D76, D92).
+again with the printed --thread to carry on from the last checkpoint (D82, D98).
 """
 
 import argparse
@@ -49,7 +49,7 @@ async def main(args: argparse.Namespace, repo: Path, thread: str) -> None:
     try:
         await db.migrate(conn)
         saver = AsyncPostgresSaver(saver_conn)
-        await saver.setup()  # D93
+        await saver.setup()  # D99
         url = args.url or repo.as_uri()
         repo_state = await build_ingest_graph(
             IngestDeps(rag, embedder, llm, conn)
