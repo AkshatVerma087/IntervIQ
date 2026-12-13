@@ -4,16 +4,17 @@ from types import SimpleNamespace
 import numpy as np
 from fastapi.testclient import TestClient
 
-from gateway.adapters.llm import Completion
+from gateway.adapters.llm import Completion, TextStream, Usage
 from gateway.errors import DailyLimitError, GatewayError, RequestTooLargeError
 from gateway.server import create_app
 
 
 class FakeGateway:
-    def __init__(self, status="ok", fail=None, chat_error=None):
+    def __init__(self, status="ok", fail=None, chat_error=None, stream_error=None):
         self.status = status
         self.fail = fail
         self.chat_error = chat_error
+        self.stream_error = stream_error
         self.chats = []
         self.closed = False
         limits = SimpleNamespace(max_texts=2, max_text_chars=10)
@@ -24,6 +25,21 @@ class FakeGateway:
         if self.chat_error:
             raise self.chat_error
         return Completion("{}", "big", True, 7, 2)
+
+    async def stream(self, role, messages):
+        self.chats.append((role, messages, None))
+        if self.chat_error:
+            raise self.chat_error
+        usage = Usage()
+
+        async def chunks():
+            yield "Hel"
+            yield "lo\nthere"
+            if self.stream_error:
+                raise self.stream_error
+            usage.prompt_tokens, usage.completion_tokens = 7, 2
+
+        return TextStream("big", False, chunks(), usage)
 
     async def start(self):
         pass
@@ -151,3 +167,49 @@ def test_chat_maps_gateway_errors():
     assert _error(_post_chat(CHAT, too_large)) == (413, "request_too_large")
     down = FakeGateway(chat_error=GatewayError())
     assert _error(_post_chat(CHAT, down)) == (503, "model_unavailable")
+
+
+STREAM = {"role": "planner", "messages": [{"role": "user", "content": "q"}]}
+
+
+def _post_stream(json, gateway):
+    with TestClient(create_app(lambda: gateway)) as client:
+        return client.post("/chat/stream", json=json)
+
+
+def _events(response):
+    """(event, data) pairs from an SSE body."""
+    out = []
+    for block in response.text.split("\n\n"):
+        if block:
+            event, data = block.split("\n")
+            out.append((event.removeprefix("event: "), data.removeprefix("data: ")))
+    return out
+
+
+def test_chat_stream_sends_deltas_then_usage():
+    gateway = FakeGateway()
+    response = _post_stream(STREAM, gateway)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert _events(response) == [
+        ("delta", '{"text":"Hel"}'),
+        ("delta", '{"text":"lo\\nthere"}'),  # the newline stays inside the JSON
+        (
+            "done",
+            '{"model":"big","fallback":false,"prompt_tokens":7,"completion_tokens":2}',
+        ),
+    ]
+    assert gateway.chats == [("planner", STREAM["messages"], None)]
+
+
+def test_chat_stream_errors_before_and_during_the_stream():
+    assert _post_stream({**STREAM, "role": "nope"}, FakeGateway()).status_code == 404
+    assert _post_stream({**STREAM, "json_schema": {}}, FakeGateway()).status_code == 422
+    retry_at = datetime.now(UTC) + timedelta(seconds=90)
+    limited = FakeGateway(chat_error=DailyLimitError("p", retry_at))
+    assert _error(_post_stream(STREAM, limited)) == (429, "daily_limit")
+    broken = _post_stream(STREAM, FakeGateway(stream_error=GatewayError("cut")))
+    events = _events(broken)
+    assert [e for e, _ in events] == ["delta", "delta", "error"]
+    assert '"code":"model_unavailable"' in events[-1][1]

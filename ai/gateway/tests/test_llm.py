@@ -49,7 +49,19 @@ def stream_response(model: str, parts: list[str]) -> httpx.Response:
         }
         for p in parts
     )
-    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    usage = {
+        "id": "c1",
+        "object": "chat.completion.chunk",
+        "created": 0,
+        "model": model,
+        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+        "x_groq": {
+            "id": "r1",
+            "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15},
+        },
+    }
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in [*chunks, usage])
+    body += "data: [DONE]\n\n"
     return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
 
@@ -125,6 +137,8 @@ async def test_stream_yields_text(settings, role):
     stream = await adapter.stream(
         "interviewer", role, [{"role": "user", "content": "q"}]
     )
+    assert (stream.usage.prompt_tokens, stream.usage.completion_tokens) == (0, 0)
     assert [c async for c in stream.chunks] == ["Hel", "lo"]
     assert (stream.model, stream.fallback) == ("big", False)
+    assert (stream.usage.prompt_tokens, stream.usage.completion_tokens) == (12, 3)
     assert requests[0]["stream"] is True
