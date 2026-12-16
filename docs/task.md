@@ -85,7 +85,7 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Write `contracts/openapi/gateway.yaml` (`/health`, `/embed`, `/chat`), exported from the gateway's FastAPI app (`gateway/scripts/export_openapi.py`), with a test that fails if the app and the file drift apart
 - **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. On pgvector, 10 Dec 2026: 481 chunks, profile in 78 s, second run 4 s and fully cached.)
 
-### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
+### AI Phase 4: interview graph (Planner, Interviewer, Evaluator) ✅ (2026-12-16)
 - [x] **Decide:** the difficulty scale: `junior`, `mid`, `senior` (D80)
 - [x] **Decide:** who chooses "follow up, next topic or end" during the interview: the Interviewer, bounded by caps in config (D81)
 - [x] **Decide:** where checkpoints are stored: Postgres, in the vector database (D82)
@@ -97,8 +97,10 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - [x] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message. A `messages:` section in `interview.yaml` (D96) with 3 wordings each, one picked at random (D97); placeholders checked at load (an opener must carry `{question}`); said with `InterviewConfig.messages.say(kind, ...)`
 - [x] Write the interview graph (`graph.py`, part 2): the Interviewer loop, with the Evaluator run once at the end (D21), and checkpointing. Plan (cached per commit) → greet → (wait → respond → follow-up | next topic)* → close → evaluate. Waits for answers with `interrupt()` (D98); checkpoints in Postgres via `AsyncPostgresSaver`, tables made by its `setup()` (D99). Text for the candidate goes out on the custom stream. Tested end to end with fakes, including resuming from a new graph; a Postgres resume test runs when `VECTOR_DATABASE_URL` is set
 - [x] Log tokens used per role per interview, to check the ~30–40k target. `tokens` in the state is summed per role across nodes; the `interview_done` progress event logs it with the total
-- [ ] Add a dev script for a text interview in the terminal. Written (`agents/scripts/interview_local.py`, resumable with `--thread`); still to run live against Postgres and the gateway
-- **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens.
+- [x] Add a dev script for a text interview in the terminal. Written (`agents/scripts/interview_local.py`, resumable with `--thread`). First live run on this repo, 16 Dec 2026: full interview, resume from a checkpoint and the Evaluator all work, but it used **42,514 tokens** (interviewer 19,902, evaluator 11,690, planner 7,480, summarizer 3,442), inflated by follow-ups after "idk" answers. Accepted as done (D106)
+- [ ] Question style follows the level (D104): `junior` asks about understanding, `senior` about code detail; update the Planner and Interviewer prompts per level and the rubric's level descriptions, bumping `rubric.yaml` `version`
+- [ ] Register `Plan`, `RepoProfile` and `Evaluation` with the checkpoint serializer (`allowed_msgpack_modules`); LangGraph warns that loading unregistered types from a checkpoint will be blocked in a future version, which would break resuming
+- **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens. Passed 16 Dec 2026 at 42.5k tokens, accepted as ~40k (D106).
 
 ### AI Phase 5: Report agent
 Built in parallel with Phase 4 by a teammate (D74). The Report agent reads the Evaluator's output, so agree its shape with Phase 4 first.
@@ -146,6 +148,8 @@ Retrieval on pgvector scores MRR 0.75 on `agents/evals/retrieval.yaml` (D72, D73
 - [ ] **Decide:** real BM25 for the keyword half (Postgres extension such as ParadeDB `pg_search`, so a different Postgres image) instead of `ts_rank`. Length-normalized `ts_rank` (normalization 1) only reached MRR 0.75
 - [ ] **Decide:** a stronger embedding model (such as `bge-base`): better vectors, ~3× slower on CPU, every repo re-ingested
 - [ ] Rank a file's header chunk (docstring and imports, no symbol) below its functions, or embed it differently, and measure
+- [ ] The Interviewer moves to the next topic when the candidate is stuck (D106): after "I don't know" or an empty answer it still used both follow-ups (first live run, 16 Dec 2026), though its prompt says to move on after one hint
+- [ ] Then run a fresh text interview with real answers (`interview_local.py`) and check it stays under 40k tokens (D106)
 - [ ] Note: another vector database (Qdrant, FAISS) does not help ranking: pgvector search is already exact, and FAISS has no keyword search or commit filter. Qdrant's built-in BM25 equals the `pg_search` option above
 - **Done when:** MRR on the retrieval eval is at or above 0.80, with search latency still acceptable for live interview turns.
 
