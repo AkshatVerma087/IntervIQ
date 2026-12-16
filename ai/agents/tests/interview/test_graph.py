@@ -7,7 +7,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from agents import graph as graph_module
-from agents.graph import InterviewDeps, build_interview_graph
+from agents.graph import InterviewDeps, build_interview_graph, checkpoint_serde
 from agents.interview.config import load_interview_config
 from agents.interview.plan import Plan, Snippet, Topic
 from agents.interview.planner import plan_cache_key
@@ -191,7 +191,7 @@ async def test_interview_resumes_from_postgres_checkpoints(deps, database_url):
     llm = FakeLLM(["ACTION: end"])
 
     conn = await db.connect(database_url)
-    saver = AsyncPostgresSaver(conn)
+    saver = AsyncPostgresSaver(conn, serde=checkpoint_serde())
     await saver.setup()
     try:
         await step(build_interview_graph(deps(llm), saver), cfg, None)
@@ -199,7 +199,7 @@ async def test_interview_resumes_from_postgres_checkpoints(deps, database_url):
         await conn.close()
 
     conn = await db.connect(database_url)  # as after a restart
-    saver = AsyncPostgresSaver(conn)
+    saver = AsyncPostgresSaver(conn, serde=checkpoint_serde())
     try:
         graph = build_interview_graph(deps(llm), saver)
         assert await step(graph, cfg, "Done.") in CONFIG.messages.closing
@@ -207,3 +207,20 @@ async def test_interview_resumes_from_postgres_checkpoints(deps, database_url):
     finally:
         await saver.adelete_thread(thread)
         await conn.close()
+
+
+def test_checkpoint_serde_loads_the_state_classes_without_warnings(caplog):
+    serde = checkpoint_serde()
+    evaluation = graph_module.evaluator.Evaluation(
+        seq=2,
+        overall_score=50,
+        scores={"depth": 50},
+        signal="next_topic",
+        notes="n",
+        rubric_version="2",
+        model="big",
+    )
+    state = {"plan": PLAN, "evaluations": [evaluation]}
+    with caplog.at_level("WARNING"):
+        assert serde.loads_typed(serde.dumps_typed(state)) == state
+    assert "unregistered" not in caplog.text

@@ -18,6 +18,7 @@ from uuid import UUID
 
 import psycopg
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -40,6 +41,14 @@ from .rag.storage.store import PgVectorStore
 from .state import InterviewState, TurnKind, TurnRecord, add_tokens
 
 INGESTED, PROFILE = "ingested", "profile"  # cache keys
+
+# The classes the interview state checkpoints; pydantic rebuilds the models inside them.
+CHECKPOINT_TYPES = (Plan, RepoProfile, evaluator.Evaluation)
+
+
+def checkpoint_serde() -> JsonPlusSerializer:
+    """A checkpoint serializer that loads back only the interview's own classes."""
+    return JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES)
 
 
 def _store(conn: psycopg.AsyncConnection, state: InterviewState) -> PgVectorStore:
@@ -164,6 +173,7 @@ def build_interview_graph(
             deps.llm,
             deps.prompts,
             difficulty=state["difficulty"],
+            style=deps.config.question_style[state["difficulty"]],
             topic=topic,
             summary=state["summary"],
             recent=[(t["speaker"], t["text"]) for t in before],

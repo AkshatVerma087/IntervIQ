@@ -27,6 +27,7 @@ from agents.graph import (
     InterviewDeps,
     build_ingest_graph,
     build_interview_graph,
+    checkpoint_serde,
 )
 from agents.interview.config import load_interview_config
 from agents.platform.llm import ChatClient
@@ -48,7 +49,7 @@ async def main(args: argparse.Namespace, repo: Path, thread: str) -> None:
     saver_conn = await db.connect(vector_database_url())
     try:
         await db.migrate(conn)
-        saver = AsyncPostgresSaver(saver_conn)
+        saver = AsyncPostgresSaver(saver_conn, serde=checkpoint_serde())
         await saver.setup()  # D99
         url = args.url or repo.as_uri()
         repo_state = await build_ingest_graph(
