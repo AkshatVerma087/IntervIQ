@@ -4,6 +4,8 @@ The gateway owns the Groq key, the token budget and the fallback model; this cli
 only adds the JSON check: a reply that doesn't match the schema is sent back once.
 """
 
+import json
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,7 +16,7 @@ Message = dict[str, str]
 
 
 class LLMError(Exception):
-    """The reply did not match the requested schema, even after one retry."""
+    """A JSON reply didn't match its schema after one retry, or a stream broke."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +54,34 @@ class ChatClient:
         response = await self._http.post("/chat", json=body)
         response.raise_for_status()  # 429 carries Retry-After for the daily limit
         return Reply(**response.json())
+
+    async def stream(
+        self, role: str, messages: list[Message]
+    ) -> AsyncIterator[str | Reply]:
+        """The reply's text as it arrives, then one Reply with the whole text.
+
+        Reads the gateway's SSE (D92). A stream that fails part way, or ends
+        without its `done` event, raises LLMError.
+        """
+        body = {"role": role, "messages": messages}
+        async with self._http.stream("POST", "/chat/stream", json=body) as response:
+            response.raise_for_status()  # 429 carries Retry-After for the daily limit
+            parts: list[str] = []
+            event = ""
+            async for line in response.aiter_lines():
+                if line.startswith("event: "):
+                    event = line.removeprefix("event: ")
+                elif line.startswith("data: "):
+                    data = json.loads(line.removeprefix("data: "))
+                    if event == "delta":
+                        parts.append(data["text"])
+                        yield data["text"]
+                    elif event == "done":
+                        yield Reply(text="".join(parts), **data)
+                        return
+                    elif event == "error":
+                        raise LLMError(f"{role}: stream failed: {data['error']}")
+            raise LLMError(f"{role}: stream ended without its done event")
 
     async def chat_json[T: BaseModel](
         self, role: str, messages: list[Message], schema: type[T]

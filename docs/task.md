@@ -86,18 +86,18 @@ Until the backend exists, every AI phase is run and tested through small dev scr
 - **Done when:** the dev script prints a sensible repo profile for a real repo. (On SQLite before the merge, `agents/scripts/analyze_local.py` on this repo: 6 modules, ~12-16k Groq tokens, second run fully cached. On pgvector, 10 Dec 2026: 481 chunks, profile in 78 s, second run 4 s and fully cached.)
 
 ### AI Phase 4: interview graph (Planner, Interviewer, Evaluator)
-- [ ] **Decide:** the difficulty scale
-- [ ] **Decide:** who chooses "follow up, next topic or end" during the interview, now that scoring happens once at the end (D21): the Interviewer itself, or a light per-turn check
-- [ ] **Decide:** where checkpoints are stored (Redis or SQL)
-- [ ] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached
-- [ ] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points and the 1–2 code snippets each question needs (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
-- [ ] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output
-- [ ] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end
-- [ ] Summarise the history: keep the last 2 turns word for word and fold older turns into a running summary (~150 tokens)
-- [ ] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message
-- [ ] Write the interview graph (`graph.py`, part 2): the Interviewer loop, with the Evaluator run once at the end (D21), and checkpointing
-- [ ] Log tokens used per role per interview, to check the ~30–40k target
-- [ ] Add a dev script for a text interview in the terminal
+- [x] **Decide:** the difficulty scale: `junior`, `mid`, `senior` (D80)
+- [x] **Decide:** who chooses "follow up, next topic or end" during the interview: the Interviewer, bounded by caps in config (D81)
+- [x] **Decide:** where checkpoints are stored: Postgres, in the vector database (D82)
+- [x] Write the prompt templates (`prompts/`) and scoring rubrics (`rubrics/`). Keep system prompts short and identical every turn, so the prompt prefix can be cached. One `.md` per prompt, filled with `str.format` (D84); 4-dimension rubric (D85) in `rubrics/rubric.yaml` with a `version` (D86); loaded and checked by `agents/platform/prompts.py`
+- [x] Write the Planner agent: retrieve key code and produce topics with area, title, target_files, expected_points, the opening question (D88) and the 1–2 code snippets each question needs. Areas and caps in `interview.yaml` (D89, D91); one call per area (D90) in `agents/interview/planner.py`. Unit-tested; first live run comes with the terminal dev script (prepared once, reused by the Interviewer instead of retrieving every turn). Split its input into chunks that fit under the tokens-per-minute limit
+- [x] Write the Interviewer agent: ask questions, follow up and give hints, with streamed output. It returns the next action (follow up, next topic or end) with each reply, within the caps in config (D81). `agents/interview/interviewer.py` reads the `ACTION:` line (D87) and streams the rest through the gateway's new SSE `POST /chat/stream` (D92; `contracts/openapi/gateway.yaml` regenerated). Checked live: a follow-up streamed word by word, 499 + 60 tokens
+- [x] Write the Evaluator agent: a per-dimension score from 0 to 100, notes, and a signal of follow_up, next_topic or end, saying what should have happened, for the report (D83). `agents/interview/evaluator.py`: one call per topic, answers tagged by turn seq, score schema built from the rubric (a missing dimension or a score outside 0–100 is sent back once), grades for answers it wasn't given are dropped; `overall_score` is the mean in code (D93). Unit-tested; first live run comes with the terminal dev script
+- [x] Summarise the history: keep the current topic's turns word for word and fold each finished topic into a running summary (~150 tokens) with the new `summarizer` role (D94, D95). `agents/interview/history.py` (`fold_topic`, plus `conversation`, shared with the Evaluator); prompts `summarizer_*.md`; role in `gateway/models.yaml`. A failed or empty call keeps the old summary plus the topic's title, so the interview goes on. Unit-tested; first live run comes with the terminal dev script
+- [x] Use fixed templates, not the model, for the greeting, "next question" transitions and the closing message. A `messages:` section in `interview.yaml` (D96) with 3 wordings each, one picked at random (D97); placeholders checked at load (an opener must carry `{question}`); said with `InterviewConfig.messages.say(kind, ...)`
+- [x] Write the interview graph (`graph.py`, part 2): the Interviewer loop, with the Evaluator run once at the end (D21), and checkpointing. Plan (cached per commit) → greet → (wait → respond → follow-up | next topic)* → close → evaluate. Waits for answers with `interrupt()` (D98); checkpoints in Postgres via `AsyncPostgresSaver`, tables made by its `setup()` (D99). Text for the candidate goes out on the custom stream. Tested end to end with fakes, including resuming from a new graph; a Postgres resume test runs when `VECTOR_DATABASE_URL` is set
+- [x] Log tokens used per role per interview, to check the ~30–40k target. `tokens` in the state is summed per role across nodes; the `interview_done` progress event logs it with the total
+- [ ] Add a dev script for a text interview in the terminal. Written (`agents/scripts/interview_local.py`, resumable with `--thread`); still to run live against Postgres and the gateway
 - **Done when:** a full text interview about a real repo runs in the terminal, can resume from a checkpoint, and uses at most ~40k Groq tokens.
 
 ### AI Phase 5: Report agent

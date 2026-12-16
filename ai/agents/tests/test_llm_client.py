@@ -61,3 +61,50 @@ async def test_gateway_errors_raise():
     llm, _ = client("x", status=429)
     with pytest.raises(httpx.HTTPStatusError):
         await llm.chat("evaluator", [{"role": "user", "content": "q"}])
+
+
+DONE = {"model": "big", "fallback": False, "prompt_tokens": 9, "completion_tokens": 4}
+
+
+def sse_client(*events, status=200):
+    """A client whose /chat/stream answers with these (event, data) pairs."""
+    body = "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in events)
+    paths = []
+
+    def handler(request):
+        paths.append(request.url.path)
+        return httpx.Response(
+            status, text=body, headers={"content-type": "text/event-stream"}
+        )
+
+    return ChatClient("http://gw", 5, httpx.MockTransport(handler)), paths
+
+
+async def _collect(llm):
+    return [
+        e async for e in llm.stream("interviewer", [{"role": "user", "content": "q"}])
+    ]
+
+
+async def test_stream_yields_text_then_reply():
+    llm, paths = sse_client(
+        ("delta", {"text": "Hel"}), ("delta", {"text": "lo\nyou"}), ("done", DONE)
+    )
+    *texts, reply = await _collect(llm)
+    assert texts == ["Hel", "lo\nyou"]
+    assert reply.text == "Hello\nyou"
+    assert (reply.prompt_tokens, reply.completion_tokens) == (9, 4)
+    assert paths == ["/chat/stream"]
+
+
+async def test_stream_errors():
+    error = {"error": {"code": "model_unavailable", "message": "cut"}}
+    llm, _ = sse_client(("delta", {"text": "a"}), ("error", error))
+    with pytest.raises(LLMError, match="stream failed"):
+        await _collect(llm)
+    llm, _ = sse_client(("delta", {"text": "a"}))
+    with pytest.raises(LLMError, match="without its done"):
+        await _collect(llm)
+    llm, _ = sse_client(status=429)
+    with pytest.raises(httpx.HTTPStatusError):
+        await _collect(llm)

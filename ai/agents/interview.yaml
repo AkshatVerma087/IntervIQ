@@ -1,0 +1,60 @@
+# Interview settings (D91). Path overridable with AGENTS_INTERVIEW_FILE.
+
+caps:
+  topics: { default: 5, max: 10 } # opening questions; the caller may pass max_questions
+  follow_ups: { default: 2, max: 2 } # per topic (D81)
+
+planner: # D90: one call per chosen area
+  snippets_per_area: 6 # code excerpts sent in each area's call
+  hits_per_query: 4 # retriever results taken for each of an area's queries
+  max_snippet_chars: 1500 # each excerpt is cut to this, about 400 tokens
+  chat_timeout_s: 300 # includes waiting on the gateway's budget
+
+# D96, D97: said as-is, no model call; one wording is picked at random each time.
+# greeting and next_topic must use {question} (the topic's opener) and may use {title}.
+messages:
+  greeting:
+    - "Hi, thanks for joining. I'll ask you about your repository, with a follow-up or two along the way. Answer as you would in a real interview, and point to the code where you can. Let's start with {title}.\n\n{question}"
+    - "Hello! We'll go through a few questions about your code, with some follow-ups. Take your time, and name files or functions when it helps. First up: {title}.\n\n{question}"
+    - "Welcome. This is a mock interview about your own repository. There are no trick questions: explain your code as you would to a colleague. We'll begin with {title}.\n\n{question}"
+  next_topic:
+    - "Thanks. Let's move on to {title}.\n\n{question}"
+    - "Got it. Next topic: {title}.\n\n{question}"
+    - "Okay, let's switch to {title}.\n\n{question}"
+  closing:
+    - "That's all my questions. Thanks for walking me through your code. Your report is being prepared and will be ready shortly."
+    - "That wraps up the interview. Thank you for your time. I'm putting your report together now."
+    - "We're done. Thanks for talking through your repository with me. Your report will be ready in a moment."
+
+# D89: the areas the user can pick. Queries find each area's code (D51, D57).
+areas:
+  architecture:
+    description: how the main components fit together, their boundaries and the data flow between them
+    queries:
+      - main entry point and how components are wired together
+      - interface between services and modules
+  code_quality:
+    description: readability, structure, error handling and how easy the code is to change
+    queries:
+      - error handling and raised exceptions
+      - shared helper functions and abstractions
+  security:
+    description: input validation, secrets, authentication and handling untrusted data
+    queries:
+      - validate untrusted input and reject unsafe paths
+      - secrets api keys tokens and authentication
+  testing:
+    description: what is tested, how, and what is missing
+    queries:
+      - test fixtures and fakes
+      - assertions on error cases
+  performance:
+    description: hot paths, batching, caching, concurrency and limits
+    queries:
+      - batching caching and rate limits
+      - async concurrency and timeouts
+  data:
+    description: data models, storage, queries and migrations
+    queries:
+      - database schema queries and migrations
+      - data models and serialization
