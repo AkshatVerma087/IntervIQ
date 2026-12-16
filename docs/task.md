@@ -120,8 +120,8 @@ The ingest half (Redis, contracts for jobs and events, worker, publisher, tests)
 - [x] Write the job and event models and export them to `contracts/jobs/` and `contracts/events/`, with a drift test (D77)
 - [x] Add the Redis settings (URL, stream, group and channel names, idle time, max attempts) to the agents config
 - [x] Write the event publisher: progress on pub/sub, done and failed also on the result stream (D78)
-- [ ] Write the ingest worker: XREADGROUP, validate the job, read the clone at `<workspace>/<repo_id>/<commit_sha>` (D100), run the ingest graph, XACK; XAUTOCLAIM and the dead-letter stream (D79)
-- [ ] Add integration tests against a real Valkey
+- [x] Write the ingest worker: XREADGROUP, validate the job, read the clone at `<workspace>/<repo_id>/<commit_sha>` (D100), run the ingest graph under a per-commit advisory lock (D107), XACK; XAUTOCLAIM and the dead-letter stream (D79)
+- [x] Add integration tests against a real Valkey
 - After Phase 4: `contracts/openapi/agents.yaml`, the internal HTTP API (StartInterview, SubmitTurn, GetReport, SSE), question-token events, and the evaluator queue below
 - [ ] After merging `upstream/main`: move `graph.py`, `state.py` and the interview graph into `agents/graph/` and fix every import, on a `refactor/` branch (D103)
 - [ ] Write the internal HTTP API: StartInterview, SubmitTurn and GetReport, with SSE streaming
