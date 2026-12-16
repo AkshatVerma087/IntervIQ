@@ -116,11 +116,12 @@ The ingest half (Redis, contracts for jobs and events, worker, publisher, tests)
 - [x] **Decide:** reclaim after 5 min, dead-letter after 3 deliveries, one channel per job `events:job:<id>` (D79)
 - [x] Add a Valkey service to `infra/compose.yaml` with AOF persistence turned on
 - [x] Write the job and event models and export them to `contracts/jobs/` and `contracts/events/`, with a drift test (D77)
-- [ ] Add the Redis settings (URL, stream, group and channel names, idle time, max attempts) to the agents config
-- [ ] Write the event publisher: progress on pub/sub, done and failed also on the result stream (D78)
-- [ ] Write the ingest worker: XREADGROUP, validate the job (`repo_path` must stay inside the workspace), run the ingest graph, XACK; XAUTOCLAIM and the dead-letter stream (D79)
+- [x] Add the Redis settings (URL, stream, group and channel names, idle time, max attempts) to the agents config
+- [x] Write the event publisher: progress on pub/sub, done and failed also on the result stream (D78)
+- [ ] Write the ingest worker: XREADGROUP, validate the job, read the clone at `<workspace>/<repo_id>/<commit_sha>` (D100), run the ingest graph, XACK; XAUTOCLAIM and the dead-letter stream (D79)
 - [ ] Add integration tests against a real Valkey
 - After Phase 4: `contracts/openapi/agents.yaml`, the internal HTTP API (StartInterview, SubmitTurn, GetReport, SSE), question-token events, and the evaluator queue below
+- [ ] After merging `upstream/main`: move `graph.py`, `state.py` and the interview graph into `agents/graph/` and fix every import, on a `refactor/` branch (D103)
 - [ ] Write the internal HTTP API: StartInterview, SubmitTurn and GetReport, with SSE streaming
 - [ ] Queue evaluator calls that hit the daily limit (the gateway's "daily limit, retry after" error) on a Redis Stream, and run them once the limit resets (D37)
 - **Done when:** a job added by hand to the stream is ingested, and its events show up on pub/sub.

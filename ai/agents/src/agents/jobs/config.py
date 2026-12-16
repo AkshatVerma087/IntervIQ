@@ -1,4 +1,4 @@
-"""Ingest worker settings: tuning in jobs.yaml, locations in env (D78-D80)."""
+"""Ingest worker settings: tuning in jobs.yaml, locations in env (D78, D79, D100)."""
 
 import os
 from pathlib import Path
@@ -57,5 +57,5 @@ def redis_url() -> str:
 
 
 def workspace_dir() -> Path:
-    """Where Go clones repos (D8); a clone is <dir>/<repo_id>/<commit_sha> (D80)."""
+    """Where Go clones repos (D8); a clone is <dir>/<repo_id>/<commit_sha> (D100)."""
     return Path(required_env(WORKSPACE_DIR_ENV)).resolve()
